@@ -6,7 +6,6 @@ using Sizzle.Application.Dtos.Subscriptions;
 using Sizzle.Application.Services.Subscriptions;
 using Sizzle.Domain.Common;
 using Sizzle.Domain.Entities;
-using Sizzle.WebApi.Requests.Base;
 using Sizzle.WebApi.Requests.Subscriptions;
 
 namespace Sizzle.WebApi.Controllers;
@@ -86,11 +85,4 @@ public sealed class SubscriptionsController(ISubscriptionService subscriptions,
             request.SortDirection, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : HandleErrors(result);
     }
-
-    private static PaginationDto ToPagination(PaginationRequestModel model) => new()
-    {
-        PageIndex = model.PageIndex,
-        PageSize = model.PageSize,
-        Search = model.Search
-    };
 }

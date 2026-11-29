@@ -5,7 +5,6 @@ using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Logs;
 using Sizzle.Application.Services.Admin;
 using Sizzle.Domain.Common;
-using Sizzle.WebApi.Requests.Base;
 using Sizzle.WebApi.Requests.Logs;
 
 namespace Sizzle.WebApi.Controllers;
@@ -31,11 +30,4 @@ public sealed class LogsController(IAdminLogReader adminLogReader, ILogger<BaseC
             request.Severity, request.FromUtc, request.ToUtc, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : HandleErrors(result);
     }
-
-    private static PaginationDto ToPagination(PaginationRequestModel model) => new()
-    {
-        PageIndex = model.PageIndex,
-        PageSize = model.PageSize,
-        Search = model.Search
-    };
 }

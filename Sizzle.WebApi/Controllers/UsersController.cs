@@ -7,7 +7,6 @@ using Sizzle.Application.Dtos.Users;
 using Sizzle.Application.Services.Devices;
 using Sizzle.Application.Services.Users;
 using Sizzle.Domain.Common;
-using Sizzle.WebApi.Requests.Base;
 using Sizzle.WebApi.Requests.Devices;
 using Sizzle.WebApi.Requests.Users;
 using Sizzle.WebApi.Services;
@@ -315,11 +314,5 @@ public class UsersController(IUserService userService, IUserFollowerService foll
         var result = await userService.UnbanUserAsync(GetUserRoles(), userId, cancellationToken);
         return result.IsSuccess ? NoContent() : HandleErrors(result);
     }
-
-    private static PaginationDto ToPagination(PaginationRequestModel model) => new()
-    {
-        PageIndex = model.PageIndex,
-        PageSize = model.PageSize
-    };
 }
 

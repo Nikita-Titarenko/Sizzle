@@ -88,12 +88,5 @@ public sealed class MonetizationController(IMonetizationService monetizationServ
             request.SortDirection, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : HandleErrors(result);
     }
-
-    private static PaginationDto ToPagination(PaginationRequestModel model) => new()
-    {
-        PageIndex = model.PageIndex,
-        PageSize = model.PageSize,
-        Search = model.Search
-    };
 }
 

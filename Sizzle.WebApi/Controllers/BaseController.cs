@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Recipes;
 using Sizzle.Domain.Common;
+using Sizzle.WebApi.Requests.Base;
 using Sizzle.WebApi.Serialization;
 
 namespace Sizzle.WebApi.Controllers;
@@ -85,4 +87,11 @@ public abstract class BaseController(ILogger<BaseController> logger) : Controlle
 
         return language?.Split('-', 2)[0].ToLowerInvariant() ?? "en";
     }
+
+    protected static PaginationDto ToPagination(PaginationRequestModel model) => new()
+    {
+        PageIndex = model.PageIndex,
+        PageSize = model.PageSize,
+        Search = model.Search
+    };
 }

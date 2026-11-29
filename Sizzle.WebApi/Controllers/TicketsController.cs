@@ -9,7 +9,6 @@ using Sizzle.Application.Services.Tickets;
 using Sizzle.Domain.Common;
 using Sizzle.WebApi.ActionAttributes;
 using Sizzle.WebApi.Hubs;
-using Sizzle.WebApi.Requests.Base;
 using Sizzle.WebApi.Requests.Tickets;
 
 namespace Sizzle.WebApi.Controllers;
@@ -128,10 +127,4 @@ public sealed class TicketsController(
         var result = await ticketService.CloseAsync(GetUserId(), GetUserRoles(), ticketId, cancellationToken);
         return result.IsSuccess ? NoContent() : HandleErrors(result);
     }
-
-    private static PaginationDto ToPagination(PaginationRequestModel model) => new()
-    {
-        PageIndex = model.PageIndex,
-        PageSize = model.PageSize
-    };
 }
