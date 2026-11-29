@@ -140,7 +140,7 @@ public class UserServiceTests
         var user = new ApplicationUser { Id = Guid.NewGuid(), VerificationCode = "123456" };
         users.FindByIdAsync(user.Id.ToString()).Returns(user);
         users.UpdateAsync(user).Returns(IdentityResult.Success);
-        tokens.GenerateToken(user.Id).Returns("jwt");
+        tokens.GenerateToken(user.Id, Arg.Any<IEnumerable<string>?>()).Returns("jwt");
 
         var result = await CreateService().ConfirmEmailAsync(new ConfirmEmailDto { UserId = user.Id, Code = "123456" });
 
@@ -148,7 +148,7 @@ public class UserServiceTests
         Assert.True(user.EmailConfirmed);
         Assert.Equal("jwt", result.Value!.JwtToken);
         await users.Received(1).UpdateAsync(user);
-        tokens.Received(1).GenerateToken(user.Id);
+        tokens.Received(1).GenerateToken(user.Id, Arg.Any<IEnumerable<string>?>());
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public class UserServiceTests
         var user = new ApplicationUser { Id = Guid.NewGuid(), EmailConfirmed = true };
         users.FindByEmailAsync(input.Email).Returns(user);
         users.CheckPasswordAsync(user, input.Password).Returns(true);
-        tokens.GenerateToken(user.Id).Returns("jwt");
+        tokens.GenerateToken(user.Id, Arg.Any<IEnumerable<string>?>()).Returns("jwt");
 
         var result = await CreateService().LoginAsync(input);
 
@@ -223,7 +223,7 @@ public class UserServiceTests
         var profile = new GoogleUserDto("google-subject", "chef@example.test", "Chef");
         var user = new ApplicationUser { Id = Guid.NewGuid(), EmailConfirmed = true };
         users.FindByLoginAsync("Google", profile.Subject).Returns(user);
-        tokens.GenerateToken(user.Id).Returns("jwt");
+        tokens.GenerateToken(user.Id, Arg.Any<IEnumerable<string>?>()).Returns("jwt");
 
         var result = await CreateService().LoginWithGoogleAsync(profile);
 
