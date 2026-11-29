@@ -14,6 +14,7 @@ using Sizzle.Application.Services.Categories;
 using Sizzle.Application.Services.Comments;
 using Sizzle.Application.Services.Recipes;
 using Sizzle.Application.Services.Subscriptions;
+using Sizzle.Application.Services.Admin;
 using Sizzle.Application.Services.Notifications;
 using Sizzle.Application.Services.Users;
 using Sizzle.Domain.Entities;
@@ -86,8 +87,14 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<ICommentRepository, CommentRepository>();
         services.AddScoped<IUserFollowerRepository, UserFollowerRepository>();
+        services.AddScoped<ISupportTicketRepository, SupportTicketRepository>();
+        services.AddScoped<ISupportTicketMessageRepository, SupportTicketMessageRepository>();
         services.AddScoped<IRecipeRepository, RecipeRepository>();
+        services.AddScoped<IRecipeStepRepository, RecipeStepRepository>();
+        services.AddScoped<IApplicationUserRecipeRepository, ApplicationUserRecipeRepository>();
+        services.AddScoped<IRecipeIngredientRepository, RecipeIngredientRepository>();
         services.AddScoped<IAdEarningRepository, AdEarningRepository>();
+        services.AddSingleton<IAdminLogReader, AdminLogReader>();
         services.AddOptions<RecipeCacheOptions>()
             .Bind(configuration.GetSection("Cache"))
             .Validate(options => options.DurationSeconds > 0, "Cache:DurationSeconds must be greater than zero.")

@@ -8,7 +8,7 @@ public class GetRecipesDto : PaginationDto
 
     public Guid[] CategoryIds { get; init; } = [];
 
-    public string? Search { get; init; }
+    public new string? Search { get; init; }
 
     public Guid? ApplicationUserId { get; init; }
 

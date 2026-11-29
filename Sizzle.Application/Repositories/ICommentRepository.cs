@@ -1,4 +1,5 @@
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Domain.Entities;
 
 namespace Sizzle.Application.Repositories;

@@ -9,4 +9,6 @@ public class PaginationRequestModel
 
     [Range(1, int.MaxValue)]
     public int PageSize { get; init; } = 10;
+
+    public string? Search { get; init; }
 }

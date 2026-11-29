@@ -1,3 +1,4 @@
+using Sizzle.Application.Dtos;
 using Sizzle.Domain.Entities;
 
 namespace Sizzle.Application.Repositories;
@@ -17,8 +18,4 @@ public interface IUserFollowerRepository
     Task<List<ApplicationUser>> GetFollowersAsync(Guid userId, CancellationToken cancellationToken = default);
 
     Task<List<ApplicationUser>> GetFollowingAsync(Guid userId, CancellationToken cancellationToken = default);
-
-    void Add(UserFollower follower);
-
-    void Remove(UserFollower follower);
 }

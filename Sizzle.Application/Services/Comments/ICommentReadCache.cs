@@ -1,4 +1,5 @@
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Comments;
 
 namespace Sizzle.Application.Services.Comments;

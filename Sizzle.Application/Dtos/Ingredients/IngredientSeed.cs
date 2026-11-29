@@ -1,8 +1,8 @@
 using Sizzle.Domain.Entities;
 
-namespace Sizzle.Infrastructure;
+namespace Sizzle.Application.Dtos.Ingredients;
 
-internal sealed class IngredientSeed
+public sealed class IngredientSeed
 {
     public Guid Id { get; set; }
 

@@ -12,13 +12,15 @@ public class JwtTokenService(IOptions<JwtTokenOptions> jwtBearerOptions) : IJwtT
 {
     private readonly JwtTokenOptions _jwtTokenOptions = jwtBearerOptions.Value;
 
-    public string GenerateToken(Guid userId)
+    public string GenerateToken(Guid userId, IEnumerable<string>? roles = null)
     {
+        var roleClaims = (roles ?? []).Select(role => new Claim(ClaimTypes.Role, role));
         var descriptor = new SecurityTokenDescriptor
         {
             Subject = new ClaimsIdentity(
             [
-                new Claim(ClaimTypes.NameIdentifier, userId.ToString())
+                new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                .. roleClaims
             ]),
             Issuer = _jwtTokenOptions.Issuer,
             Audience = _jwtTokenOptions.Audience,

@@ -36,6 +36,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public DbSet<AdEarning> AdEarnings { get; set; }
 
+    public DbSet<SupportTicket> SupportTickets { get; set; }
+
+    public DbSet<SupportTicketMessage> SupportTicketMessages { get; set; }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -151,6 +155,38 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             .WithMany()
             .HasForeignKey(device => device.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<SupportTicket>()
+            .HasOne(ticket => ticket.User)
+            .WithMany(user => user.SupportTickets)
+            .HasForeignKey(ticket => ticket.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<SupportTicket>()
+            .Property(ticket => ticket.Subject)
+            .HasMaxLength(200);
+
+        builder.Entity<SupportTicket>()
+            .HasIndex(ticket => new { ticket.UserId, ticket.UpdatedAt });
+
+        builder.Entity<SupportTicketMessage>()
+            .HasOne(message => message.Ticket)
+            .WithMany(ticket => ticket.Messages)
+            .HasForeignKey(message => message.TicketId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<SupportTicketMessage>()
+            .HasOne(message => message.Sender)
+            .WithMany(user => user.SupportTicketMessages)
+            .HasForeignKey(message => message.SenderId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<SupportTicketMessage>()
+            .Property(message => message.Text)
+            .HasMaxLength(4000);
+
+        builder.Entity<SupportTicketMessage>()
+            .HasIndex(message => new { message.TicketId, message.CreatedAt });
 
         builder.Entity<RecipeIngredient>()
             .HasKey(ri => new { ri.RecipeId, ri.IngredientId });

@@ -33,13 +33,14 @@ public class CancellationPropagationTests
     {
         using var source = new CancellationTokenSource();
         var repository = Substitute.For<IDeviceTokenRepository>();
+        var entityRepository = Substitute.For<IRepository<DeviceToken>>();
         var unitOfWork = Substitute.For<IUnitOfWork>();
-        var service = new DeviceTokenService(repository, unitOfWork, NullLogger<DeviceTokenService>.Instance);
+        var service = new DeviceTokenService(repository, entityRepository, unitOfWork, NullLogger<DeviceTokenService>.Instance);
 
         await service.RegisterAsync(Guid.NewGuid(), "token", source.Token);
 
         await repository.Received(1).GetAsync("token", source.Token);
-        repository.Received(1).Add(Arg.Any<DeviceToken>());
+        entityRepository.Received(1).Add(Arg.Any<DeviceToken>());
         await unitOfWork.Received(1).CommitAsync(source.Token);
     }
 

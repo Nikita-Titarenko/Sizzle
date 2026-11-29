@@ -48,7 +48,6 @@ public class RecipeRepositoryTests : InMemoryRepositoryTest
         Assert.Null(await repository.GetWithFullDetailsAsync(ownDraft.Id, viewer.Id));
         Assert.Null(await repository.GetWithFullDetailsAsync(ownDraft.Id, null));
         Assert.NotNull(await repository.GetWithFullDetailsAsync(ownDraft.Id, owner.Id));
-        Assert.Null(await repository.ToggleLikeAsync(viewer.Id, ownDraft.Id));
     }
 
     [Fact]
@@ -304,31 +303,6 @@ public class RecipeRepositoryTests : InMemoryRepositoryTest
         Assert.Equal("Salt", Assert.Single(loaded.RecipeIngredients.Single().Ingredient.Translations).Name);
         Assert.True(Assert.Single(loaded.ApplicationUserRecipes).IsSaved);
         Assert.Equal(viewer.Id, Assert.Single(loaded.ApplicationUser!.Followers).FollowerId);
-    }
-
-    [Fact]
-    public async Task ToggleLikeAsync_PersistsLikeAndUnlikeWithoutDuplicateLink()
-    {
-        var recipe = NewRecipe(Guid.NewGuid(), Guid.NewGuid(), "Soup", 0);
-        var viewerId = Guid.NewGuid();
-        await using (var seed = CreateContext())
-        {
-            seed.Recipes.Add(recipe);
-            await seed.SaveChangesAsync();
-        }
-
-        await using var db = CreateContext();
-        var repository = new RecipeRepository(db);
-
-        Assert.Null(await repository.ToggleLikeAsync(viewerId, Guid.NewGuid()));
-        Assert.True(await repository.ToggleLikeAsync(viewerId, recipe.Id));
-        Assert.False(await repository.ToggleLikeAsync(viewerId, recipe.Id));
-
-        await using var verify = CreateContext();
-        Assert.Equal(0, (await verify.Recipes.FindAsync(recipe.Id))!.LikeCount);
-        var link = Assert.Single(verify.ApplicationUserRecipes);
-        Assert.False(link.IsLiked);
-        Assert.Equal(viewerId, link.ApplicationUserId);
     }
 
     private static Recipe NewRecipe(Guid authorId, Guid categoryId, string name, int likes, Guid? ingredientId = null)

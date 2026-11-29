@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Options;
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Comments;
 using Sizzle.Application.Options;
 using Sizzle.Application.Services.Comments;

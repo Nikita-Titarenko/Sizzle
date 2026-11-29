@@ -46,13 +46,14 @@ public class UserFollowerRepositoryTests : InMemoryRepositoryTest
         var following = Guid.NewGuid();
         await using var db = CreateContext();
         var repository = new UserFollowerRepository(db);
+        var baseRepository = new Repository<UserFollower>(db);
         var follow = new UserFollower { FollowerId = follower, FollowingId = following };
 
-        repository.Add(follow);
+        baseRepository.Add(follow);
         await db.SaveChangesAsync();
         Assert.NotNull(await repository.GetAsync(follower, following));
 
-        repository.Remove(follow);
+        baseRepository.Remove(follow);
         await db.SaveChangesAsync();
         Assert.Null(await repository.GetAsync(follower, following));
     }

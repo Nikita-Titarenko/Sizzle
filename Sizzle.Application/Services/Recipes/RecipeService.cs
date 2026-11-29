@@ -9,6 +9,8 @@ using System.Text.Encodings.Web;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Ai;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Recipes;
 using Sizzle.Application.Options;
 using Sizzle.Application.Repositories;
@@ -21,7 +23,18 @@ using Sizzle.Domain.Entities;
 
 namespace Sizzle.Application.Services.Recipes;
 
-public class RecipeService(IRecipeRepository recipeRepository, IIngredientRepository ingredientRepository, ICategoryRepository categoryRepository, IUserFollowerRepository followerRepository, IUnitOfWork unitOfWork, IFileService fileService, IRecipeNotificationSender notificationSender, IRecipeCreatedEventQueue eventQueue, IOptions<BusinessLogicOptions> businessLogicOptions, IOptions<RecipeCacheOptions> cacheOptions, IIngredientUnitFormatter unitFormatter, ILogger<PersonalizedRecipesLog> logger, IOptions<RecipeLoggingOptions> recipeLoggingOptions, IRecipeReadCache readCache, IFollowingFeedCache followingFeedCache, IRecipeInteractionBuffer interactionsBuffer, IIngredientReadCache ingredientCache, ICommentReadCache commentCache, IMapper mapper, ILogger<RecipeService> operationLogger, IAIService aiService, IAIVideoStorage videoStorage, IOptions<MediaOptions> mediaOptions, ISubscriptionService subscriptionService, IAiValidationRuntimeToggle aiValidationRuntimeToggle) : IRecipeService
+public class RecipeService(IRecipeRepository recipeRepository, IRecipeStepRepository recipeStepRepository,
+    IApplicationUserRecipeRepository applicationUserRecipeRepository, IRecipeIngredientRepository recipeIngredientRepository,
+    IIngredientRepository ingredientRepository, ICategoryRepository categoryRepository, IUserFollowerRepository followerRepository,
+    IUnitOfWork unitOfWork, IFileService fileService, IRecipeNotificationSender notificationSender,
+    IRecipeCreatedEventQueue eventQueue, IOptions<BusinessLogicOptions> businessLogicOptions,
+    IOptions<RecipeCacheOptions> cacheOptions, IIngredientUnitFormatter unitFormatter,
+    ILogger<PersonalizedRecipesLog> logger, IOptions<RecipeLoggingOptions> recipeLoggingOptions,
+    IRecipeReadCache readCache, IFollowingFeedCache followingFeedCache, IRecipeInteractionBuffer interactionsBuffer,
+    IIngredientReadCache ingredientCache, ICommentReadCache commentCache, IMapper mapper,
+    ILogger<RecipeService> operationLogger, IAIService aiService, IAIVideoStorage videoStorage,
+    IOptions<MediaOptions> mediaOptions, ISubscriptionService subscriptionService,
+    IAiValidationRuntimeToggle aiValidationRuntimeToggle) : IRecipeService
 {
     private const int LikedInteractionWeight = 3;
     private const int SavedInteractionWeight = 6;
@@ -1028,7 +1041,7 @@ public class RecipeService(IRecipeRepository recipeRepository, IIngredientReposi
         recipe.IsDraft = isDraft;
 
         var oldPaths = recipe.RecipeSteps.SelectMany(step => step.Files).Select(file => file.FilePath).ToList();
-        recipeRepository.RemoveSteps(recipe.RecipeSteps.ToList());
+        recipe.RecipeSteps.ToList().ForEach(recipeStepRepository.Remove);
         recipe.RecipeSteps.Clear();
         var newSteps = dto.Steps.Select((step, index) =>
         {
@@ -1041,7 +1054,7 @@ public class RecipeService(IRecipeRepository recipeRepository, IIngredientReposi
 
         var selectedIds = ingredients.Value!.Quantities.Keys.ToHashSet();
         var removedIngredients = recipe.RecipeIngredients.Where(link => !selectedIds.Contains(link.IngredientId)).ToList();
-        recipeRepository.RemoveIngredients(removedIngredients);
+        removedIngredients.ForEach(recipeIngredientRepository.Remove);
         foreach (var link in removedIngredients)
         {
             recipe.RecipeIngredients.Remove(link);
@@ -1079,7 +1092,7 @@ public class RecipeService(IRecipeRepository recipeRepository, IIngredientReposi
             }
 
             await SaveStepMediaAsync(newSteps, dto.Steps, recipe.Id, savedPaths);
-            recipeRepository.AddSteps(newSteps);
+            recipeStepRepository.AddRange(newSteps);
             await unitOfWork.CommitAsync(cancellationToken);
         }
         catch (Exception exception)
@@ -1161,7 +1174,8 @@ public class RecipeService(IRecipeRepository recipeRepository, IIngredientReposi
         };
     }
 
-    public async Task<Result> DeleteRecipeAsync(Guid recipeId, Guid applicationUserId, CancellationToken cancellationToken = default)
+    public async Task<Result> DeleteRecipeAsync(Guid recipeId, Guid applicationUserId, IEnumerable<string> roles,
+        CancellationToken cancellationToken = default)
     {
         var recipe = await recipeRepository.GetWithDetailsAsync(recipeId, applicationUserId, cancellationToken);
         if (recipe == null)
@@ -1173,7 +1187,8 @@ public class RecipeService(IRecipeRepository recipeRepository, IIngredientReposi
             };
         }
 
-        if (recipe.ApplicationUserId != applicationUserId)
+        var isAdmin = roles.Any(role => string.Equals(role, RoleNames.Admin, StringComparison.OrdinalIgnoreCase));
+        if (recipe.ApplicationUserId != applicationUserId && !isAdmin)
         {
             operationLogger.LogWarning("Recipe deletion rejected for recipe {RecipeId} and user {UserId}: {ErrorKey}", recipeId, applicationUserId, ErrorKey.BadRequest);
             return new Result
@@ -1207,7 +1222,7 @@ public class RecipeService(IRecipeRepository recipeRepository, IIngredientReposi
     {
         var isLiked = interactionsBuffer.Enabled
             ? await interactionsBuffer.ToggleLikeAsync(dto.ApplicationUserId, dto.RecipeId, cancellationToken)
-            : await recipeRepository.ToggleLikeAsync(dto.ApplicationUserId, dto.RecipeId, cancellationToken);
+            : await ToggleLikeCoreAsync(dto.ApplicationUserId, dto.RecipeId, cancellationToken);
         if (isLiked == null)
         {
             return Reject<RecipeLikeDto>("toggle like", dto.RecipeId, dto.ApplicationUserId,
@@ -1245,11 +1260,11 @@ public class RecipeService(IRecipeRepository recipeRepository, IIngredientReposi
                 new Error { Message = "Recipe not found", Key = ErrorKey.NotFound });
         }
 
-        var link = await recipeRepository.GetUserRecipeAsync(userId, recipeId, cancellationToken);
+        var link = await applicationUserRecipeRepository.GetAsync(cancellationToken, userId, recipeId);
         if (link == null)
         {
             link = new ApplicationUserRecipe { ApplicationUserId = userId, RecipeId = recipeId };
-            recipeRepository.AddUserRecipe(link);
+            applicationUserRecipeRepository.Add(link);
         }
 
         link.IsSaved = !link.IsSaved;
@@ -1280,11 +1295,11 @@ public class RecipeService(IRecipeRepository recipeRepository, IIngredientReposi
                 new Error { Message = "Recipe not found", Key = ErrorKey.NotFound });
         }
 
-        var link = await recipeRepository.GetUserRecipeAsync(userId, recipeId, cancellationToken);
+        var link = await applicationUserRecipeRepository.GetAsync(cancellationToken, userId, recipeId);
         if (link == null)
         {
             link = new ApplicationUserRecipe { ApplicationUserId = userId, RecipeId = recipeId };
-            recipeRepository.AddUserRecipe(link);
+            applicationUserRecipeRepository.Add(link);
         }
 
         link.IsShared = true;
@@ -1314,7 +1329,7 @@ public class RecipeService(IRecipeRepository recipeRepository, IIngredientReposi
             return ViewNotFound(dto);
         }
 
-        var userRecipe = await recipeRepository.GetUserRecipeAsync(dto.ApplicationUserId, dto.RecipeId, cancellationToken);
+        var userRecipe = await applicationUserRecipeRepository.GetAsync(cancellationToken, dto.ApplicationUserId, dto.RecipeId);
         var now = DateTime.UtcNow;
 
         if (userRecipe == null)
@@ -1326,7 +1341,7 @@ public class RecipeService(IRecipeRepository recipeRepository, IIngredientReposi
                 IsLiked = false,
                 ViewUpdatedAt = now
             };
-            recipeRepository.AddUserRecipe(userRecipe);
+            applicationUserRecipeRepository.Add(userRecipe);
             recipe.ViewCount += 1;
             await unitOfWork.CommitAsync(cancellationToken);
         }
@@ -1354,7 +1369,7 @@ public class RecipeService(IRecipeRepository recipeRepository, IIngredientReposi
             return ViewNotFound(dto);
         }
 
-        var userRecipe = await recipeRepository.GetUserRecipeAsync(dto.ApplicationUserId, dto.RecipeId, cancellationToken);
+        var userRecipe = await applicationUserRecipeRepository.GetAsync(cancellationToken, dto.ApplicationUserId, dto.RecipeId);
         var now = DateTime.UtcNow;
 
         if (userRecipe == null)
@@ -1366,7 +1381,7 @@ public class RecipeService(IRecipeRepository recipeRepository, IIngredientReposi
                 IsLiked = false,
                 AdViewUpdatedAt = now
             };
-            recipeRepository.AddUserRecipe(userRecipe);
+            applicationUserRecipeRepository.Add(userRecipe);
             recipe.AdViewCount += 1;
             await unitOfWork.CommitAsync(cancellationToken);
             return new Result();
@@ -1392,6 +1407,36 @@ public class RecipeService(IRecipeRepository recipeRepository, IIngredientReposi
         operationLogger.LogWarning("Recipe update view rejected for recipe {RecipeId} and user {UserId}: {ErrorKey}",
             dto.RecipeId, dto.ApplicationUserId, ErrorKey.NotFound);
         return new Result { Errors = [new Error { Message = "Recipe not found", Key = ErrorKey.NotFound }] };
+    }
+
+    private async Task<bool?> ToggleLikeCoreAsync(Guid applicationUserId, Guid recipeId, CancellationToken cancellationToken)
+    {
+        var recipe = await recipeRepository.GetAsync(cancellationToken, recipeId);
+        if (recipe == null || recipe.IsDraft)
+        {
+            return null;
+        }
+
+        var link = await applicationUserRecipeRepository.GetAsync(cancellationToken, applicationUserId, recipeId);
+        var isLiked = link == null || !link.IsLiked;
+
+        if (link == null)
+        {
+            applicationUserRecipeRepository.Add(new ApplicationUserRecipe
+            {
+                ApplicationUserId = applicationUserId,
+                RecipeId = recipeId,
+                IsLiked = true
+            });
+        }
+        else
+        {
+            link.IsLiked = isLiked;
+        }
+
+        recipe.LikeCount += isLiked ? 1 : -1;
+        await unitOfWork.CommitAsync(cancellationToken);
+        return isLiked;
     }
 
     private RecipeDto ToRecipeDto(Recipe recipe) => mapper.Map<RecipeDto>(recipe);

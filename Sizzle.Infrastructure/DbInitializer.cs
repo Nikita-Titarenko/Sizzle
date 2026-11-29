@@ -1,17 +1,139 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Sizzle.Application.Dtos.Base;
+using Sizzle.Application.Dtos.Categories;
+using Sizzle.Application.Dtos.Ingredients;
+using Sizzle.Domain.Common;
 using Sizzle.Domain.Entities;
 
 namespace Sizzle.Infrastructure;
 
 public static class DbInitializer
 {
-    public static async Task InitializeAsync(ApplicationDbContext context)
+    private static readonly IReadOnlyList<SeedUser> SeedUsers =
+    [
+        new("nikitatitarenko81@gmail.com", "Mykyta", "77228J0nik"),
+        new("J0nathan550@gmail.com", "J0nathan550", "77228J0nik")
+    ];
+
+    public static async Task InitializeAsync(ApplicationDbContext context,
+        UserManager<ApplicationUser>? userManager = null,
+        RoleManager<IdentityRole<Guid>>? roleManager = null)
     {
         await InitializeDefaultIngredientsAsync(context);
         await InitializeDefaultCategoriesAsync(context);
+        await InitializeAdminUsersAsync(userManager, roleManager);
+    }
+
+    private static async Task InitializeAdminUsersAsync(UserManager<ApplicationUser>? userManager,
+        RoleManager<IdentityRole<Guid>>? roleManager)
+    {
+        if (userManager == null || roleManager == null)
+        {
+            return;
+        }
+
+        var role = await roleManager.FindByNameAsync(RoleNames.Admin);
+        if (role == null)
+        {
+            var createRoleResult = await roleManager.CreateAsync(new IdentityRole<Guid>
+            {
+                Id = Guid.NewGuid(),
+                Name = RoleNames.Admin,
+                NormalizedName = RoleNames.Admin.ToUpperInvariant()
+            });
+            if (!createRoleResult.Succeeded)
+            {
+                throw new InvalidOperationException($"Failed to seed role '{RoleNames.Admin}': {string.Join(", ", createRoleResult.Errors.Select(error => error.Description))}");
+            }
+        }
+
+        foreach (var seedUser in SeedUsers)
+        {
+            var user = await userManager.FindByEmailAsync(seedUser.Email);
+            if (user == null)
+            {
+                user = new ApplicationUser
+                {
+                    UserName = seedUser.Email,
+                    Email = seedUser.Email,
+                    Name = seedUser.Name,
+                    EmailConfirmed = true
+                };
+
+                var createUserResult = await userManager.CreateAsync(user, seedUser.Password);
+                if (!createUserResult.Succeeded)
+                {
+                    throw new InvalidOperationException($"Failed to seed user '{seedUser.Email}': {string.Join(", ", createUserResult.Errors.Select(error => error.Description))}");
+                }
+            }
+            else
+            {
+                var isChanged = false;
+                if (!string.Equals(user.Name, seedUser.Name, StringComparison.Ordinal))
+                {
+                    user.Name = seedUser.Name;
+                    isChanged = true;
+                }
+
+                if (!string.Equals(user.UserName, seedUser.Email, StringComparison.OrdinalIgnoreCase))
+                {
+                    user.UserName = seedUser.Email;
+                    isChanged = true;
+                }
+
+                if (!string.Equals(user.Email, seedUser.Email, StringComparison.OrdinalIgnoreCase))
+                {
+                    user.Email = seedUser.Email;
+                    isChanged = true;
+                }
+
+                if (!user.EmailConfirmed)
+                {
+                    user.EmailConfirmed = true;
+                    isChanged = true;
+                }
+
+                if (isChanged)
+                {
+                    var updateUserResult = await userManager.UpdateAsync(user);
+                    if (!updateUserResult.Succeeded)
+                    {
+                        throw new InvalidOperationException($"Failed to update seeded user '{seedUser.Email}': {string.Join(", ", updateUserResult.Errors.Select(error => error.Description))}");
+                    }
+                }
+
+                if (!await userManager.CheckPasswordAsync(user, seedUser.Password))
+                {
+                    if (await userManager.HasPasswordAsync(user))
+                    {
+                        var removePasswordResult = await userManager.RemovePasswordAsync(user);
+                        if (!removePasswordResult.Succeeded)
+                        {
+                            throw new InvalidOperationException($"Failed to remove password for seeded user '{seedUser.Email}': {string.Join(", ", removePasswordResult.Errors.Select(error => error.Description))}");
+                        }
+                    }
+
+                    var addPasswordResult = await userManager.AddPasswordAsync(user, seedUser.Password);
+                    if (!addPasswordResult.Succeeded)
+                    {
+                        throw new InvalidOperationException($"Failed to set password for seeded user '{seedUser.Email}': {string.Join(", ", addPasswordResult.Errors.Select(error => error.Description))}");
+                    }
+                }
+            }
+
+            if (!await userManager.IsInRoleAsync(user, RoleNames.Admin))
+            {
+                var addToRoleResult = await userManager.AddToRoleAsync(user, RoleNames.Admin);
+                if (!addToRoleResult.Succeeded)
+                {
+                    throw new InvalidOperationException($"Failed to add role '{RoleNames.Admin}' to seeded user '{seedUser.Email}': {string.Join(", ", addToRoleResult.Errors.Select(error => error.Description))}");
+                }
+            }
+        }
     }
 
     private static async Task InitializeDefaultIngredientsAsync(ApplicationDbContext context)
@@ -177,4 +299,6 @@ public static class DbInitializer
 
         await context.SaveChangesAsync();
     }
+
+    private sealed record SeedUser(string Email, string Name, string Password);
 }

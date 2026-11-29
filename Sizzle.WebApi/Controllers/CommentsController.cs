@@ -2,6 +2,7 @@ using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Comments;
 using Sizzle.Application.Services.Comments;
 using Sizzle.Domain.Common;

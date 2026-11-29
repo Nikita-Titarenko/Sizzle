@@ -1,4 +1,5 @@
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Recipes;
 using Sizzle.Application.Services.Recipes;
 using Sizzle.Domain.Entities;
@@ -34,17 +35,5 @@ public interface IRecipeRepository : IRepository<Recipe>
 
 	Task<int> GetAdViewCountByAuthorAsync(Guid authorId, DateTime profileConfiguredAtUtc, CancellationToken cancellationToken = default);
 
-	void AddSteps(IEnumerable<RecipeStep> steps);
-
-	void RemoveSteps(IEnumerable<RecipeStep> steps);
-
-	void RemoveIngredients(IEnumerable<RecipeIngredient> ingredients);
-
 	Task<Recipe?> GetOwnedByUserAsync(Guid recipeId, Guid applicationUserId, CancellationToken cancellationToken = default);
-
-	Task<ApplicationUserRecipe?> GetUserRecipeAsync(Guid applicationUserId, Guid recipeId, CancellationToken cancellationToken = default);
-
-	Task<bool?> ToggleLikeAsync(Guid applicationUserId, Guid recipeId, CancellationToken cancellationToken = default);
-
-	void AddUserRecipe(ApplicationUserRecipe userRecipe);
 }

@@ -5,7 +5,8 @@ using Sizzle.Domain.Entities;
 
 namespace Sizzle.Application.Services.Devices;
 
-public class DeviceTokenService(IDeviceTokenRepository deviceTokenRepository, IUnitOfWork unitOfWork,
+public class DeviceTokenService(IDeviceTokenRepository deviceTokenRepository, IRepository<DeviceToken> deviceTokenEntityRepository,
+    IUnitOfWork unitOfWork,
     ILogger<DeviceTokenService> logger) : IDeviceTokenService
 {
     public const int MaxTokenLength = 512;
@@ -23,7 +24,7 @@ public class DeviceTokenService(IDeviceTokenRepository deviceTokenRepository, IU
         var existing = await deviceTokenRepository.GetAsync(token, cancellationToken);
         if (existing == null)
         {
-            deviceTokenRepository.Add(new DeviceToken { Token = token, UserId = userId, UpdatedAt = DateTime.UtcNow });
+            deviceTokenEntityRepository.Add(new DeviceToken { Token = token, UserId = userId, UpdatedAt = DateTime.UtcNow });
         }
         else
         {
@@ -45,7 +46,7 @@ public class DeviceTokenService(IDeviceTokenRepository deviceTokenRepository, IU
             return new Result { Errors = [new Error { Key = ErrorKey.NotFound, Message = "Device token not found" }] };
         }
 
-        deviceTokenRepository.Remove(existing);
+        deviceTokenEntityRepository.Remove(existing);
         await unitOfWork.CommitAsync(cancellationToken);
         logger.LogInformation("Device removed for user {UserId}", userId);
         return new Result();

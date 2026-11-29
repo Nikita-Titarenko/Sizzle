@@ -1,14 +1,19 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Subscriptions;
 using Sizzle.Application.Services.Subscriptions;
 using Sizzle.Domain.Common;
 using Sizzle.Domain.Entities;
+using Sizzle.WebApi.Requests.Base;
+using Sizzle.WebApi.Requests.Subscriptions;
 
 namespace Sizzle.WebApi.Controllers;
 
 [Route("api/[controller]")]
-public sealed class SubscriptionsController(ISubscriptionService subscriptions, ILogger<BaseController> logger) : BaseController(logger)
+public sealed class SubscriptionsController(ISubscriptionService subscriptions,
+    ILogger<BaseController> logger) : BaseController(logger)
 {
     /// <summary>Get the available subscription plans and their prices.</summary>
     [HttpGet("plans")]
@@ -63,4 +68,29 @@ public sealed class SubscriptionsController(ISubscriptionService subscriptions, 
     {
         return Ok(await subscriptions.GetStatusAsync(GetUserId(), cancellationToken));
     }
+
+    /// <summary>Get a paged list of subscription orders for admins.</summary>
+    /// <remarks>
+    /// <para>ErrorKey.Incorrect — missing or invalid JWT (401).</para>
+    /// <para>ErrorKey.Forbidden — admin role is required (403).</para>
+    /// </remarks>
+    [HttpGet("orders")]
+    [Authorize]
+    [ProducesResponseType(typeof(PageResponse<SubscriptionOrderListItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(List<Error>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(List<Error>), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<PageResponse<SubscriptionOrderListItemDto>>> GetOrders(
+        [FromQuery] SubscriptionOrdersRequestModel request, CancellationToken cancellationToken)
+    {
+        var result = await subscriptions.GetSubscriptionOrdersAsync(GetUserRoles(), ToPagination(request), request.SortBy,
+            request.SortDirection, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : HandleErrors(result);
+    }
+
+    private static PaginationDto ToPagination(PaginationRequestModel model) => new()
+    {
+        PageIndex = model.PageIndex,
+        PageSize = model.PageSize,
+        Search = model.Search
+    };
 }

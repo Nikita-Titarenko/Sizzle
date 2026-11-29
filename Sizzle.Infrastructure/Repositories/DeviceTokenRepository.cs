@@ -24,24 +24,4 @@ public class DeviceTokenRepository(ApplicationDbContext dbContext, ILogger<Devic
             .Select(device => device.Token)
             .ToListAsync(cancellationToken);
     }
-
-    public Task RemoveAsync(IReadOnlyCollection<string> tokens, CancellationToken cancellationToken = default)
-    {
-        logger.LogInformation("db.device_tokens.remove_batch");
-        return dbContext.DeviceTokens
-            .Where(device => tokens.Contains(device.Token))
-            .ExecuteDeleteAsync(cancellationToken);
-    }
-
-    public void Add(DeviceToken deviceToken)
-    {
-        logger.LogInformation("db.device_tokens.add");
-        dbContext.DeviceTokens.Add(deviceToken);
-    }
-
-    public void Remove(DeviceToken deviceToken)
-    {
-        logger.LogInformation("db.device_tokens.remove");
-        dbContext.DeviceTokens.Remove(deviceToken);
-    }
 }

@@ -1,10 +1,13 @@
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Users;
 using Sizzle.Application.Services.Devices;
 using Sizzle.Application.Services.Users;
 using Sizzle.Domain.Common;
+using Sizzle.WebApi.Requests.Base;
 using Sizzle.WebApi.Requests.Devices;
 using Sizzle.WebApi.Requests.Users;
 using Sizzle.WebApi.Services;
@@ -14,7 +17,8 @@ namespace Sizzle.WebApi.Controllers;
 [Route("api/[controller]")]
 public class UsersController(IUserService userService, IUserFollowerService followerService,
     IGoogleAuthFlowService googleAuthFlowService, IGoogleOAuthService googleOAuthService,
-    IDeviceTokenService deviceTokenService, IMapper mapper, ILogger<BaseController> logger) : BaseController(logger)
+    IDeviceTokenService deviceTokenService,
+    IMapper mapper, ILogger<BaseController> logger) : BaseController(logger)
 {
     /// <summary>Follow a user.</summary>
     /// <remarks>
@@ -253,4 +257,69 @@ public class UsersController(IUserService userService, IUserFollowerService foll
 
         return !result.IsSuccess ? HandleErrors(result) : NoContent();
     }
+
+    /// <summary>Get a paged list of users for admins.</summary>
+    /// <remarks>
+    /// <para>Supports filtering by name or email with the <c>search</c> query parameter.</para>
+    /// <para>ErrorKey.Incorrect — missing or invalid JWT (401).</para>
+    /// <para>ErrorKey.Forbidden — admin role is required (403).</para>
+    /// </remarks>
+    [HttpGet]
+    [Authorize]
+    [ProducesResponseType(typeof(PageResponse<UserListItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(List<Error>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(List<Error>), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<PageResponse<UserListItemDto>>> GetUsers([FromQuery] UsersRequestModel request,
+        CancellationToken cancellationToken)
+    {
+        var result = await userService.GetUsersAsync(GetUserRoles(), request.Search, ToPagination(request), request.SortBy,
+            request.SortDirection, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : HandleErrors(result);
+    }
+
+    /// <summary>Ban a user for a specified number of days.</summary>
+    /// <remarks>
+    /// <para>The <c>reason</c> is required and saved in the ban history.</para>
+    /// <para>ErrorKey.BadRequest — invalid days value, empty reason, or invalid request body.</para>
+    /// <para>ErrorKey.Incorrect — missing or invalid JWT (401).</para>
+    /// <para>ErrorKey.Forbidden — admin role is required (403).</para>
+    /// <para>ErrorKey.NotFound — the target user does not exist (404).</para>
+    /// </remarks>
+    [HttpPost("{userId:guid}/ban")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(List<Error>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(List<Error>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(List<Error>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(List<Error>), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> BanUser(Guid userId, [FromBody] BanUserRequestModel request, CancellationToken cancellationToken)
+    {
+        var result = await userService.BanUserAsync(GetUserRoles(), userId, request.Days, request.Reason, cancellationToken);
+        return result.IsSuccess ? NoContent() : HandleErrors(result);
+    }
+
+    /// <summary>Remove an active ban from a user.</summary>
+    /// <remarks>
+    /// <para>ErrorKey.Incorrect — missing or invalid JWT (401).</para>
+    /// <para>ErrorKey.Forbidden — admin role is required (403).</para>
+    /// <para>ErrorKey.NotFound — the target user does not exist (404).</para>
+    /// </remarks>
+    [HttpPost("{userId:guid}/unban")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(List<Error>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(List<Error>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(List<Error>), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> UnbanUser(Guid userId, CancellationToken cancellationToken)
+    {
+        var result = await userService.UnbanUserAsync(GetUserRoles(), userId, cancellationToken);
+        return result.IsSuccess ? NoContent() : HandleErrors(result);
+    }
+
+    private static PaginationDto ToPagination(PaginationRequestModel model) => new()
+    {
+        PageIndex = model.PageIndex,
+        PageSize = model.PageSize
+    };
 }
+

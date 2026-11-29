@@ -1,4 +1,5 @@
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Recipes;
 
 namespace Sizzle.Application.Services.Recipes;
 

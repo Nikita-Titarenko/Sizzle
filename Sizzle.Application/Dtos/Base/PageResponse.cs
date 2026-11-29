@@ -1,4 +1,4 @@
-namespace Sizzle.Application.Dtos;
+namespace Sizzle.Application.Dtos.Base;
 
 public class PageResponse<T>
 {

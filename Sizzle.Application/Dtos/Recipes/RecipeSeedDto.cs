@@ -1,3 +1,5 @@
+using Sizzle.Application.Dtos.Ingredients;
+
 namespace Sizzle.Application.Dtos.Recipes;
 
 public class RecipeSeedDto

@@ -9,7 +9,8 @@ using Sizzle.Domain.Entities;
 
 namespace Sizzle.Application.Services.Users;
 
-public class UserFollowerService(IUserFollowerRepository followerRepository, IUnitOfWork unitOfWork,
+public class UserFollowerService(IUserFollowerRepository followerRepository, IRepository<UserFollower> followerEntityRepository,
+    IUnitOfWork unitOfWork,
     IMapper mapper, IUserReadCache userCache, IRecipeReadCache recipeCache,
     ILogger<UserFollowerService> logger) : IUserFollowerService
 {
@@ -45,7 +46,7 @@ public class UserFollowerService(IUserFollowerRepository followerRepository, IUn
             return new Result { Errors = [new Error { Key = ErrorKey.AlreadyExists, Message = "Already following this user" }] };
         }
 
-        followerRepository.Add(new UserFollower
+        followerEntityRepository.Add(new UserFollower
         {
             FollowerId = followerId,
             FollowingId = followingId,
@@ -67,7 +68,7 @@ public class UserFollowerService(IUserFollowerRepository followerRepository, IUn
             return new Result { Errors = [new Error { Key = ErrorKey.NotFound, Message = "Subscription not found" }] };
         }
 
-        followerRepository.Remove(follow);
+        followerEntityRepository.Remove(follow);
         await unitOfWork.CommitAsync(cancellationToken);
         logger.LogInformation("User {FollowerId} unfollowed {FollowingId}", followerId, followingId);
         await userCache.UpdateFollowAsync(followerId, followingId, false);

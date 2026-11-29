@@ -66,6 +66,49 @@ public static class SwaggerExtensions
                     ```
 
                     Replace the URL with your API origin and `jwtToken` with the signed-in user's JWT.
+
+                    ## Ticket chat notifications (SignalR)
+
+                    Connect to `/hubs/support-tickets` using a JWT. Join a ticket room and listen for new messages.
+
+                    Server hub methods:
+
+                    - `JoinTicket(ticketId: Guid)`
+                    - `LeaveTicket(ticketId: Guid)`
+
+                    The server sends `TicketMessageReceived` with payload:
+
+                    ```json
+                    {
+                      "id": "00000000-0000-0000-0000-000000000000",
+                      "ticketId": "00000000-0000-0000-0000-000000000000",
+                      "senderId": "00000000-0000-0000-0000-000000000000",
+                      "senderEmail": "user@example.com",
+                      "isAdminMessage": false,
+                      "text": "Message text",
+                      "createdAt": "2026-10-30T12:00:00Z"
+                    }
+                    ```
+
+                    JavaScript client example:
+
+                    ```js
+                    import * as signalR from "@microsoft/signalr";
+
+                    const connection = new signalR.HubConnectionBuilder()
+                      .withUrl("https://localhost:7104/hubs/support-tickets", {
+                        accessTokenFactory: () => jwtToken
+                      })
+                      .withAutomaticReconnect()
+                      .build();
+
+                    connection.on("TicketMessageReceived", message => {
+                      console.log(message.ticketId, message.text);
+                    });
+
+                    await connection.start();
+                    await connection.invoke("JoinTicket", ticketId);
+                    ```
                     """
             });
             options.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, "Sizzle.WebApi.xml"));

@@ -3,6 +3,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using System.Text.Json;
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Ai;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Recipes;
 using Sizzle.Application.Options;
 using Sizzle.Application.Repositories;
@@ -53,6 +55,9 @@ public class RecipeServiceTests
     }
 
     private readonly IRecipeRepository recipes = Substitute.For<IRecipeRepository>();
+    private readonly IRecipeStepRepository recipeSteps = Substitute.For<IRecipeStepRepository>();
+    private readonly IApplicationUserRecipeRepository userRecipes = Substitute.For<IApplicationUserRecipeRepository>();
+    private readonly IRecipeIngredientRepository recipeIngredients = Substitute.For<IRecipeIngredientRepository>();
     private readonly IIngredientRepository ingredients = Substitute.For<IIngredientRepository>();
     private readonly ICategoryRepository categories = Substitute.For<ICategoryRepository>();
     private readonly IUserFollowerRepository followers = Substitute.For<IUserFollowerRepository>();
@@ -82,7 +87,8 @@ public class RecipeServiceTests
             .Returns(new SubscriptionStatusDto(hasSubscription ? 60 : 0, []));
         videoStorage.UploadAsync(Arg.Any<RecipeMediaUploadDto>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns("gs://test-bucket/recipe-generation/cook.mp4");
-        return new RecipeService(recipes, ingredients, categories, followers, unitOfWork, files, notifications, events,
+        return new RecipeService(recipes, recipeSteps, userRecipes, recipeIngredients, ingredients, categories, followers, unitOfWork,
+            files, notifications, events,
             Microsoft.Extensions.Options.Options.Create(new BusinessLogicOptions
             {
                 RecipeViewUpdateIntervalMinutes = cooldownMinutes,
@@ -740,7 +746,7 @@ public class RecipeServiceTests
         Assert.Equal(wasDraft, recipe.IsDraft);
         await ai.Received(1).GenerateJsonAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<AiMessageDto>>(), Arg.Any<CancellationToken>());
         ingredients.DidNotReceive().Add(Arg.Any<Ingredient>());
-        recipes.DidNotReceive().RemoveSteps(Arg.Any<IEnumerable<RecipeStep>>());
+        recipeSteps.DidNotReceive().Remove(Arg.Any<RecipeStep>());
         await unitOfWork.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
 
@@ -783,7 +789,7 @@ public class RecipeServiceTests
         Assert.Equal(known.Id, Assert.Single(result.CorrectedRecipe!.Ingredients).Id);
         Assert.Equal("Original", recipe.Name);
         ingredients.DidNotReceive().Add(Arg.Any<Ingredient>());
-        recipes.DidNotReceive().RemoveSteps(Arg.Any<IEnumerable<RecipeStep>>());
+        recipeSteps.DidNotReceive().Remove(Arg.Any<RecipeStep>());
         await unitOfWork.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
 
@@ -1196,7 +1202,7 @@ public class RecipeServiceTests
         recipes.GetWithDetailsAsync(id, user, Arg.Any<CancellationToken>())
             .Returns(new Recipe { Id = id, ApplicationUserId = owner });
 
-        var result = await CreateService().DeleteRecipeAsync(id, user);
+        var result = await CreateService().DeleteRecipeAsync(id, user, []);
 
         Assert.Equal(ErrorKey.BadRequest, Assert.Single(result.Errors).Key);
         recipes.DidNotReceive().Remove(Arg.Any<Recipe>());
@@ -1213,7 +1219,7 @@ public class RecipeServiceTests
         recipe.RecipeSteps.Add(new RecipeStep { Files = [new RecipeStepFile { FilePath = "step.jpg" }] });
         recipes.GetWithDetailsAsync(recipe.Id, owner, source.Token).Returns(recipe);
 
-        var result = await CreateService().DeleteRecipeAsync(recipe.Id, owner, source.Token);
+        var result = await CreateService().DeleteRecipeAsync(recipe.Id, owner, [], source.Token);
 
         Assert.True(result.IsSuccess);
         recipes.Received(1).Remove(recipe);
@@ -1226,18 +1232,36 @@ public class RecipeServiceTests
     }
 
     [Fact]
+    public async Task DeleteRecipeAsync_WhenAdmin_DeletesRecipeEvenIfNotOwner()
+    {
+        using var source = new CancellationTokenSource();
+        var ownerId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var recipe = new Recipe { Id = Guid.NewGuid(), ApplicationUserId = ownerId, FilePath = "recipe.jpg" };
+        recipes.GetWithDetailsAsync(recipe.Id, adminId, source.Token).Returns(recipe);
+
+        var result = await CreateService().DeleteRecipeAsync(recipe.Id, adminId, [RoleNames.Admin], source.Token);
+
+        Assert.True(result.IsSuccess);
+        recipes.Received(1).Remove(recipe);
+        await unitOfWork.Received(1).CommitAsync(source.Token);
+        files.Received(1).DeleteFile("recipe.jpg");
+    }
+
+    [Fact]
     public async Task ToggleLikeAsync_WhenBufferDisabled_UsesRepositoryAndReturnsState()
     {
         using var source = new CancellationTokenSource();
         var input = new ToggleLikeRecipeDto { RecipeId = Guid.NewGuid(), ApplicationUserId = Guid.NewGuid() };
-        recipes.ToggleLikeAsync(input.ApplicationUserId, input.RecipeId, source.Token).Returns(true);
+        recipes.GetAsync(source.Token, input.RecipeId).Returns(new Recipe { Id = input.RecipeId, IsDraft = false });
 
         var result = await CreateService().ToggleLikeAsync(input, source.Token);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(input.RecipeId, result.Value!.RecipeId);
         Assert.True(result.Value.IsLiked);
-        await recipes.Received(1).ToggleLikeAsync(input.ApplicationUserId, input.RecipeId, source.Token);
+        userRecipes.Received(1).Add(Arg.Is<ApplicationUserRecipe>(item =>
+            item.ApplicationUserId == input.ApplicationUserId && item.RecipeId == input.RecipeId && item.IsLiked));
     }
 
     [Fact]
@@ -1250,7 +1274,7 @@ public class RecipeServiceTests
 
         Assert.Equal(ErrorKey.NotFound, Assert.Single(result.Errors).Key);
         await interactions.Received(1).ToggleLikeAsync(input.ApplicationUserId, input.RecipeId, Arg.Any<CancellationToken>());
-        await recipes.DidNotReceive().ToggleLikeAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await recipes.DidNotReceive().GetAsync(Arg.Any<CancellationToken>(), Arg.Any<Guid>());
     }
 
     [Fact]
@@ -1260,7 +1284,7 @@ public class RecipeServiceTests
         var userId = Guid.NewGuid();
         var link = new ApplicationUserRecipe { RecipeId = recipeId, ApplicationUserId = userId };
         recipes.GetAsync(Arg.Any<CancellationToken>(), recipeId).Returns(new Recipe { Id = recipeId });
-        recipes.GetUserRecipeAsync(userId, recipeId, Arg.Any<CancellationToken>()).Returns(link);
+        userRecipes.GetAsync(Arg.Any<CancellationToken>(), userId, recipeId).Returns(link);
         var service = CreateService();
         var before = DateTime.UtcNow;
 
@@ -1273,7 +1297,7 @@ public class RecipeServiceTests
         Assert.False(unsaved.Value!.IsSaved);
         Assert.Null(unsaved.Value.IsSavedAt);
         Assert.Null(link.IsSavedAt);
-        recipes.DidNotReceive().AddUserRecipe(Arg.Any<ApplicationUserRecipe>());
+        userRecipes.DidNotReceive().Add(Arg.Any<ApplicationUserRecipe>());
         await unitOfWork.Received(2).CommitAsync(Arg.Any<CancellationToken>());
     }
 
@@ -1317,7 +1341,7 @@ public class RecipeServiceTests
         var link = new ApplicationUserRecipe { RecipeId = recipeId, ApplicationUserId = userId,
             ViewUpdatedAt = DateTime.UtcNow };
         recipes.GetAsync(Arg.Any<CancellationToken>(), recipeId).Returns(recipe);
-        recipes.GetUserRecipeAsync(userId, recipeId, Arg.Any<CancellationToken>()).Returns(link);
+        userRecipes.GetAsync(Arg.Any<CancellationToken>(), userId, recipeId).Returns(link);
 
         var result = await CreateService().UpdateViewAsync(new UpdateRecipeViewDto { RecipeId = recipeId, ApplicationUserId = userId });
 

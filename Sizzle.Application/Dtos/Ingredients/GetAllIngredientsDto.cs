@@ -4,7 +4,7 @@ namespace Sizzle.Application.Dtos.Ingredients;
 
 public class GetAllIngredientsDto : PaginationDto
 {
-    public string? Search { get; init; }
+    public new string? Search { get; init; }
 
     public string LanguageCode { get; init; } = "en";
 }

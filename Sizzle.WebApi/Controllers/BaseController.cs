@@ -65,6 +65,16 @@ public abstract class BaseController(ILogger<BaseController> logger) : Controlle
         return Guid.TryParse(userId, out var parsedId) ? parsedId : Guid.Empty;
     }
 
+    protected IReadOnlyList<string> GetUserRoles()
+    {
+        return User.Claims
+            .Where(claim => claim.Type == ClaimTypes.Role || claim.Type == "role")
+            .Select(claim => claim.Value)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
     protected string GetLanguageCode()
     {
         var language = Request.GetTypedHeaders().AcceptLanguage?

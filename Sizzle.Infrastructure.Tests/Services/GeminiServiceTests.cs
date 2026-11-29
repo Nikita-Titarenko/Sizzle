@@ -1,5 +1,6 @@
 using Google.Apis.Auth.OAuth2;
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Ai;
 using Sizzle.Application.Services.Recipes;
 using Sizzle.Infrastructure.Options;
 using Sizzle.Infrastructure.Services;

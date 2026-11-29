@@ -18,6 +18,10 @@ public class ApplicationUser : IdentityUser<Guid>
 
     public string? VerificationCode { get; set; }
 
+    public bool IsBannedForever { get; set; }
+
+    public DateTime? BannedUntilUtc { get; set; }
+
     public ICollection<Recipe> Recipes { get; set; } = [];
 
     public ICollection<ApplicationUserRecipe> ApplicationUserRecipes { get; set; } = [];
@@ -31,4 +35,8 @@ public class ApplicationUser : IdentityUser<Guid>
     public ICollection<SubscriptionOrder> SubscriptionOrders { get; set; } = [];
 
     public ICollection<AdEarning> AdEarnings { get; set; } = [];
+
+    public ICollection<SupportTicket> SupportTickets { get; set; } = [];
+
+    public ICollection<SupportTicketMessage> SupportTicketMessages { get; set; } = [];
 }

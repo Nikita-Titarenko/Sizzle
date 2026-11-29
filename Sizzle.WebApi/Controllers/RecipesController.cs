@@ -2,6 +2,7 @@ using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Recipes;
 using Sizzle.Application.Services.Recipes;
 using Sizzle.Domain.Common;
@@ -290,7 +291,7 @@ public class RecipesController(IRecipeService recipeService, IMapper mapper, ILo
     [ProducesResponseType(typeof(List<Error>), StatusCodes.Status404NotFound)]
     public async Task<ActionResult> DeleteRecipe(Guid recipeId, CancellationToken cancellationToken)
     {
-        var result = await recipeService.DeleteRecipeAsync(recipeId, GetUserId(), cancellationToken);
+        var result = await recipeService.DeleteRecipeAsync(recipeId, GetUserId(), GetUserRoles(), cancellationToken);
 
         return !result.IsSuccess ? HandleErrors(result) : NoContent();
     }

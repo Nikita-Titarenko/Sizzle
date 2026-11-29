@@ -12,11 +12,12 @@ namespace Sizzle.Application.Tests.Services;
 public class UserFollowerServiceTests
 {
     private readonly IUserFollowerRepository repository = Substitute.For<IUserFollowerRepository>();
+    private readonly IRepository<UserFollower> followerEntityRepository = Substitute.For<IRepository<UserFollower>>();
     private readonly IUnitOfWork unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IUserReadCache userCache = Substitute.For<IUserReadCache>();
     private readonly IRecipeReadCache recipeCache = Substitute.For<IRecipeReadCache>();
 
-    private UserFollowerService CreateService() => new(repository, unitOfWork, Substitute.For<IMapper>(), userCache,
+    private UserFollowerService CreateService() => new(repository, followerEntityRepository, unitOfWork, Substitute.For<IMapper>(), userCache,
         recipeCache, NullLogger<UserFollowerService>.Instance);
 
     [Fact]
@@ -37,7 +38,7 @@ public class UserFollowerServiceTests
         var result = await CreateService().FollowAsync(Guid.NewGuid(), Guid.NewGuid());
 
         Assert.Equal(ErrorKey.NotFound, Assert.Single(result.Errors).Key);
-        repository.DidNotReceive().Add(Arg.Any<UserFollower>());
+        followerEntityRepository.DidNotReceive().Add(Arg.Any<UserFollower>());
     }
 
     [Fact]
@@ -65,7 +66,7 @@ public class UserFollowerServiceTests
         var result = await CreateService().FollowAsync(follower, following);
 
         Assert.True(result.IsSuccess);
-        repository.Received(1).Add(Arg.Is<UserFollower>(follow => follow.FollowerId == follower
+        followerEntityRepository.Received(1).Add(Arg.Is<UserFollower>(follow => follow.FollowerId == follower
             && follow.FollowingId == following && follow.CreatedAt >= before));
         await unitOfWork.Received(1).CommitAsync();
         await userCache.Received(1).UpdateFollowAsync(follower, following, true);
@@ -92,7 +93,7 @@ public class UserFollowerServiceTests
         var result = await CreateService().UnfollowAsync(follower, following);
 
         Assert.True(result.IsSuccess);
-        repository.Received(1).Remove(follow);
+        followerEntityRepository.Received(1).Remove(follow);
         await unitOfWork.Received(1).CommitAsync();
         await userCache.Received(1).UpdateFollowAsync(follower, following, false);
         await recipeCache.Received(1).UpdateFollowAsync(follower, following, false);

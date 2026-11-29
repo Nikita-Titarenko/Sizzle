@@ -3,6 +3,7 @@ using Google.GenAI;
 using Google.GenAI.Types;
 using Microsoft.Extensions.Options;
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Ai;
 using Sizzle.Application.Services.Recipes;
 using Sizzle.Infrastructure.Options;
 using System.Runtime.CompilerServices;

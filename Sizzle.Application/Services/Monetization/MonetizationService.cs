@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Monetization;
 using Sizzle.Application.Options;
 using Sizzle.Application.Repositories;
@@ -17,6 +18,7 @@ public sealed class MonetizationService(
     IUserFollowerRepository followers,
     IRecipeRepository recipes,
     IAdEarningRepository adEarnings,
+    IRepository<AdEarning> adEarningRepository,
     IUnitOfWork unitOfWork,
     IStripeGateway stripeGateway,
     IOptions<BusinessLogicOptions> businessLogicOptions,
@@ -98,6 +100,21 @@ public sealed class MonetizationService(
         };
     }
 
+    public async Task<Result<PageResponse<AdEarningListItemDto>>> GetAdEarningsAsync(IEnumerable<string> roles, PaginationDto pagination,
+        AdEarningsSortBy sortBy, SortDirection sortDirection, CancellationToken cancellationToken = default)
+    {
+        if (!IsAdmin(roles))
+        {
+            return Forbidden<PageResponse<AdEarningListItemDto>>();
+        }
+
+        return new Result<PageResponse<AdEarningListItemDto>>
+        {
+            Value = await adEarnings.GetAdEarningsAsync(pagination.PageIndex, pagination.PageSize,
+                pagination.Search, sortBy, sortDirection, cancellationToken)
+        };
+    }
+
     public async Task ProcessAdEarningsAsync(CancellationToken cancellationToken = default)
     {
         var options = businessLogicOptions.Value;
@@ -157,7 +174,7 @@ public sealed class MonetizationService(
                 continue;
             }
 
-            adEarnings.Add(new AdEarning
+            adEarningRepository.Add(new AdEarning
             {
                 Id = Guid.NewGuid(),
                 UserId = user.Id,
@@ -251,4 +268,14 @@ public sealed class MonetizationService(
             onboardingLink,
             expressDashboardLoginLink);
     }
+
+    private static bool IsAdmin(IEnumerable<string> roles)
+    {
+        return roles.Any(role => string.Equals(role, RoleNames.Admin, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static Result<T> Forbidden<T>() => new()
+    {
+        Errors = [new Error { Key = ErrorKey.Forbidden, Message = "Admin access required" }]
+    };
 }

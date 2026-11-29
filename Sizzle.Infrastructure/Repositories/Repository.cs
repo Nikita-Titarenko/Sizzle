@@ -5,11 +5,10 @@ using Sizzle.Application.Repositories;
 
 namespace Sizzle.Infrastructure.Repositories;
 
-public class Repository<T>(ApplicationDbContext dbContext, ILogger<Repository<T>>? logger = null) : IRepository<T> where T : class
+public class Repository<T>(ApplicationDbContext dbContext, ILogger<Repository<T>>? logger = null)
+    : BaseRepository(dbContext), IRepository<T> where T : class
 {
     private readonly ILogger<Repository<T>> logger = logger ?? NullLogger<Repository<T>>.Instance;
-
-    protected ApplicationDbContext DbContext { get; } = dbContext;
 
     protected DbSet<T> DbSet { get; set; } = dbContext.Set<T>();
 

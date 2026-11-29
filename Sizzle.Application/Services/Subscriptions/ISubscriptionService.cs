@@ -1,3 +1,5 @@
+using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Subscriptions;
 using Sizzle.Domain.Common;
 using Sizzle.Domain.Entities;
@@ -13,4 +15,8 @@ public interface ISubscriptionService
     Task<Result> ProcessWebhookAsync(string payload, string signature, CancellationToken cancellationToken = default);
 
     Task<SubscriptionStatusDto> GetStatusAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    Task<Result<PageResponse<SubscriptionOrderListItemDto>>> GetSubscriptionOrdersAsync(IEnumerable<string> roles,
+        PaginationDto pagination, SubscriptionOrdersSortBy sortBy, SortDirection sortDirection,
+        CancellationToken cancellationToken = default);
 }

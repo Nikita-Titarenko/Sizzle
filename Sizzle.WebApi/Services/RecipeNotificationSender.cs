@@ -13,6 +13,8 @@ namespace Sizzle.WebApi.Services;
 public class RecipeNotificationSender(
     IUserFollowerRepository followerRepository,
     IDeviceTokenRepository deviceTokenRepository,
+    IRepository<DeviceToken> deviceTokenEntityRepository,
+    IUnitOfWork unitOfWork,
     UserManager<ApplicationUser> userManager,
     IHubContext<RecipeNotificationsHub> hubContext,
     IPushNotificationSender pushNotificationSender,
@@ -55,7 +57,16 @@ public class RecipeNotificationSender(
             });
             if (invalidTokens.Count > 0)
             {
-                await deviceTokenRepository.RemoveAsync(invalidTokens);
+                foreach (var invalidToken in invalidTokens)
+                {
+                    var deviceToken = await deviceTokenRepository.GetAsync(invalidToken);
+                    if (deviceToken != null)
+                    {
+                        deviceTokenEntityRepository.Remove(deviceToken);
+                    }
+                }
+
+                await unitOfWork.CommitAsync();
             }
         }
         catch (Exception exception)

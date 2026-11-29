@@ -9,56 +9,35 @@ public class SubscriptionOrderRepositoryTests : InMemoryRepositoryTest
     private readonly Guid userId = Guid.NewGuid();
 
     [Fact]
-    public async Task ActivateAsync_WithoutActiveSubscription_StartsNow()
+    public async Task GetPaidByUserAsync_ReturnsOnlyPaidOrdersForUser()
     {
         await using var db = CreateContext();
-        var order = await AddOrderAsync(db, SubscriptionPlan.Monthly);
+        await AddOrderAsync(db, SubscriptionPlan.Monthly, paidUntil: Now.AddDays(10));
+        await AddOrderAsync(db, SubscriptionPlan.Yearly);
+        await AddOrderAsync(db, SubscriptionPlan.HalfYearly, paidUntil: Now.AddDays(15), user: Guid.NewGuid());
 
-        var activated = await new SubscriptionOrderRepository(db).ActivateAsync(order.Id, Now);
+        var result = await new SubscriptionOrderRepository(db).GetPaidByUserAsync(userId);
 
-        Assert.NotNull(activated);
-        Assert.True(activated.IsPaid);
-        Assert.Equal(Now, activated.StartsAt);
-        Assert.Equal(Now.AddMonths(1), activated.ExpiresAt);
+        Assert.Single(result);
+        Assert.All(result, item =>
+        {
+            Assert.Equal(userId, item.UserId);
+            Assert.True(item.IsPaid);
+        });
     }
 
     [Fact]
-    public async Task ActivateAsync_WhileSubscribed_StartsWhenCurrentPeriodEnds()
+    public async Task GetPaidByUserAsync_ReturnsOrdersSortedByStartsAtDescending()
     {
         await using var db = CreateContext();
-        var currentEnd = Now.AddDays(20);
-        await AddOrderAsync(db, SubscriptionPlan.Monthly, paidUntil: currentEnd);
-        var order = await AddOrderAsync(db, SubscriptionPlan.Yearly);
+        var oldest = await AddOrderAsync(db, SubscriptionPlan.Monthly, paidUntil: Now.AddDays(5));
+        var newest = await AddOrderAsync(db, SubscriptionPlan.Yearly, paidUntil: Now.AddDays(30));
 
-        var activated = await new SubscriptionOrderRepository(db).ActivateAsync(order.Id, Now);
+        var result = await new SubscriptionOrderRepository(db).GetPaidByUserAsync(userId);
 
-        Assert.NotNull(activated);
-        Assert.Equal(currentEnd, activated.StartsAt);
-        Assert.Equal(currentEnd.AddYears(1), activated.ExpiresAt);
-    }
-
-    [Fact]
-    public async Task ActivateAsync_IgnoresExpiredAndOtherUsersOrders()
-    {
-        await using var db = CreateContext();
-        await AddOrderAsync(db, SubscriptionPlan.Monthly, paidUntil: Now.AddDays(-3));
-        await AddOrderAsync(db, SubscriptionPlan.Yearly, paidUntil: Now.AddMonths(5), user: Guid.NewGuid());
-        var order = await AddOrderAsync(db, SubscriptionPlan.HalfYearly);
-
-        var activated = await new SubscriptionOrderRepository(db).ActivateAsync(order.Id, Now);
-
-        Assert.NotNull(activated);
-        Assert.Equal(Now, activated.StartsAt);
-        Assert.Equal(Now.AddMonths(6), activated.ExpiresAt);
-    }
-
-    [Fact]
-    public async Task ActivateAsync_AlreadyPaidOrder_ReturnsNull()
-    {
-        await using var db = CreateContext();
-        var order = await AddOrderAsync(db, SubscriptionPlan.Monthly, paidUntil: Now.AddDays(10));
-
-        Assert.Null(await new SubscriptionOrderRepository(db).ActivateAsync(order.Id, Now));
+        Assert.Equal(2, result.Count);
+        Assert.Equal(newest.Id, result[0].Id);
+        Assert.Equal(oldest.Id, result[1].Id);
     }
 
     private async Task<SubscriptionOrder> AddOrderAsync(

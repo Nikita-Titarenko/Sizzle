@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Recipes;
 using Sizzle.Application.Repositories;
 using Sizzle.Application.Services.Recipes;
@@ -377,83 +378,5 @@ public class RecipeRepository(ApplicationDbContext dbContext, ILogger<RecipeRepo
                 && recipe.ApplicationUserId == authorId
                 && recipe.CreationDate >= profileConfiguredAtUtc)
             .SumAsync(recipe => recipe.AdViewCount, cancellationToken);
-    }
-
-    public void AddSteps(IEnumerable<RecipeStep> steps)
-    {
-        logger.LogInformation("db.recipes.add_steps");
-        DbContext.RecipeSteps.AddRange(steps);
-    }
-
-    public void RemoveSteps(IEnumerable<RecipeStep> steps)
-    {
-        logger.LogInformation("db.recipes.remove_steps");
-        DbContext.RecipeSteps.RemoveRange(steps);
-    }
-
-    public void RemoveIngredients(IEnumerable<RecipeIngredient> ingredients)
-    {
-        logger.LogInformation("db.recipes.remove_ingredients");
-        DbContext.RecipeIngredients.RemoveRange(ingredients);
-    }
-
-    public async Task<ApplicationUserRecipe?> GetUserRecipeAsync(Guid applicationUserId, Guid recipeId, CancellationToken cancellationToken = default)
-    {
-        logger.LogInformation("db.recipes.get_user_recipe");
-        return await DbContext.ApplicationUserRecipes
-            .FirstOrDefaultAsync(x => x.ApplicationUserId == applicationUserId && x.RecipeId == recipeId, cancellationToken);
-    }
-
-    public async Task<bool?> ToggleLikeAsync(Guid applicationUserId, Guid recipeId, CancellationToken cancellationToken = default)
-    {
-        logger.LogInformation("db.recipes.toggle_like");
-        await using var transaction = DbContext.Database.IsRelational()
-            ? await DbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
-            : null;
-
-        var recipe = await DbSet.FirstOrDefaultAsync(item => item.Id == recipeId && !item.IsDraft, cancellationToken);
-        if (recipe == null)
-        {
-            return null;
-        }
-
-        var link = await DbContext.ApplicationUserRecipes
-            .FirstOrDefaultAsync(item => item.ApplicationUserId == applicationUserId && item.RecipeId == recipeId, cancellationToken);
-        var isLiked = link == null || !link.IsLiked;
-        if (link == null)
-        {
-            DbContext.ApplicationUserRecipes.Add(new ApplicationUserRecipe
-            {
-                ApplicationUserId = applicationUserId,
-                RecipeId = recipeId,
-                IsLiked = true
-            });
-        }
-        else
-        {
-            link.IsLiked = isLiked;
-        }
-
-        if (transaction == null)
-        {
-            recipe.LikeCount += isLiked ? 1 : -1;
-        }
-
-        await DbContext.SaveChangesAsync(cancellationToken);
-        if (transaction != null)
-        {
-            await DbSet.Where(item => item.Id == recipeId)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.LikeCount,
-                        item => item.LikeCount + (isLiked ? 1 : -1)), cancellationToken);
-                    await transaction.CommitAsync(cancellationToken);
-        }
-
-        return isLiked;
-    }
-
-    public void AddUserRecipe(ApplicationUserRecipe userRecipe)
-    {
-        logger.LogInformation("db.recipes.add_user_recipe");
-        _ = DbContext.ApplicationUserRecipes.Add(userRecipe);
     }
 }

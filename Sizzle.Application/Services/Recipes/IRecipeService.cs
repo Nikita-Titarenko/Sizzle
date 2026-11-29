@@ -1,4 +1,5 @@
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Recipes;
 using Sizzle.Domain.Common;
 
@@ -30,7 +31,8 @@ public interface IRecipeService
 
     Task<UpdateRecipeResult> UpdateRecipeAsync(UpdateRecipeDto dto, CancellationToken cancellationToken = default);
 
-    Task<Result> DeleteRecipeAsync(Guid recipeId, Guid applicationUserId, CancellationToken cancellationToken = default);
+    Task<Result> DeleteRecipeAsync(Guid recipeId, Guid applicationUserId, IEnumerable<string> roles,
+        CancellationToken cancellationToken = default);
 
     Task<Result<RecipeLikeDto>> ToggleLikeAsync(ToggleLikeRecipeDto dto, CancellationToken cancellationToken = default);
 

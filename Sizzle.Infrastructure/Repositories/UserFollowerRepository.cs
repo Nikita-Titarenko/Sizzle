@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Sizzle.Application.Dtos;
 using Sizzle.Application.Repositories;
 using Sizzle.Domain.Entities;
 
@@ -69,15 +70,4 @@ public class UserFollowerRepository(ApplicationDbContext dbContext, ILogger<User
             .ToListAsync(cancellationToken);
     }
 
-    public void Add(UserFollower follower)
-    {
-        logger.LogInformation("db.user_followers.add");
-        dbContext.UserFollowers.Add(follower);
-    }
-
-    public void Remove(UserFollower follower)
-    {
-        logger.LogInformation("db.user_followers.remove");
-        dbContext.UserFollowers.Remove(follower);
-    }
 }

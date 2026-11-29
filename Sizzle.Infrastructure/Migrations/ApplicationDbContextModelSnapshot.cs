@@ -190,6 +190,9 @@ namespace Sizzle.Infrastructure.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("BannedUntilUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("longtext");
@@ -202,6 +205,9 @@ namespace Sizzle.Infrastructure.Migrations
                         .HasColumnType("varchar(256)");
 
                     b.Property<bool>("EmailConfirmed")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("IsBannedForever")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<bool>("IsStripeProfileConfigured")
@@ -587,6 +593,68 @@ namespace Sizzle.Infrastructure.Migrations
                     b.ToTable("SubscriptionOrders");
                 });
 
+            modelBuilder.Entity("Sizzle.Domain.Entities.SupportTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "UpdatedAt");
+
+                    b.ToTable("SupportTickets");
+                });
+
+            modelBuilder.Entity("Sizzle.Domain.Entities.SupportTicketMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsAdminMessage")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderId");
+
+                    b.HasIndex("TicketId", "CreatedAt");
+
+                    b.ToTable("SupportTicketMessages");
+                });
+
             modelBuilder.Entity("Sizzle.Domain.Entities.UserFollower", b =>
                 {
                     b.Property<Guid>("FollowerId")
@@ -826,6 +894,36 @@ namespace Sizzle.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Sizzle.Domain.Entities.SupportTicket", b =>
+                {
+                    b.HasOne("Sizzle.Domain.Entities.ApplicationUser", "User")
+                        .WithMany("SupportTickets")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Sizzle.Domain.Entities.SupportTicketMessage", b =>
+                {
+                    b.HasOne("Sizzle.Domain.Entities.ApplicationUser", "Sender")
+                        .WithMany("SupportTicketMessages")
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Sizzle.Domain.Entities.SupportTicket", "Ticket")
+                        .WithMany("Messages")
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Sender");
+
+                    b.Navigation("Ticket");
+                });
+
             modelBuilder.Entity("Sizzle.Domain.Entities.UserFollower", b =>
                 {
                     b.HasOne("Sizzle.Domain.Entities.ApplicationUser", "Follower")
@@ -860,6 +958,10 @@ namespace Sizzle.Infrastructure.Migrations
                     b.Navigation("Recipes");
 
                     b.Navigation("SubscriptionOrders");
+
+                    b.Navigation("SupportTicketMessages");
+
+                    b.Navigation("SupportTickets");
                 });
 
             modelBuilder.Entity("Sizzle.Domain.Entities.Category", b =>
@@ -897,6 +999,11 @@ namespace Sizzle.Infrastructure.Migrations
             modelBuilder.Entity("Sizzle.Domain.Entities.RecipeStep", b =>
                 {
                     b.Navigation("Files");
+                });
+
+            modelBuilder.Entity("Sizzle.Domain.Entities.SupportTicket", b =>
+                {
+                    b.Navigation("Messages");
                 });
 #pragma warning restore 612, 618
         }

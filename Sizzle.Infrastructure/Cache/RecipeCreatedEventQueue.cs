@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Recipes;
 using Sizzle.Application.Services.Recipes;
 
 namespace Sizzle.Infrastructure.Cache;

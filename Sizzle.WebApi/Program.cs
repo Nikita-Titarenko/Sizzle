@@ -17,6 +17,7 @@ using Sizzle.Infrastructure;
 using Sizzle.Application.Services.Recipes;
 using Sizzle.Application.Services;
 using Sizzle.WebApi.Hubs;
+using Sizzle.WebApi.Middlewares;
 using Sizzle.WebApi.ServiceExtensions;
 using Sizzle.WebApi.Services;
 using StackExchange.Redis;
@@ -96,7 +97,8 @@ builder.Services
         {
             OnMessageReceived = context =>
             {
-                if (context.Request.Path.StartsWithSegments("/hubs/recipes")
+                if ((context.Request.Path.StartsWithSegments("/hubs/recipes")
+                    || context.Request.Path.StartsWithSegments("/hubs/support-tickets"))
                     && context.Request.Query.TryGetValue("access_token", out var accessToken))
                 {
                     context.Token = accessToken;
@@ -151,11 +153,12 @@ app.UseSwaggerDocumentation();
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
     dbContext.Database.Migrate();
-    await DbInitializer.InitializeAsync(dbContext);
+    await DbInitializer.InitializeAsync(dbContext, userManager, roleManager);
     if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("TestData:Enabled"))
     {
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var fileService = scope.ServiceProvider.GetRequiredService<IFileService>();
         await TestDataInitializer.InitializeAsync(dbContext, userManager, fileService);
     }
@@ -165,10 +168,12 @@ app.UseStaticFiles();
 
 app.UseHttpsRedirection();
 app.UseAuthentication();
+app.UseMiddleware<UserBannedMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<RecipeNotificationsHub>("/hubs/recipes");
+app.MapHub<SupportTicketsHub>("/hubs/support-tickets");
 
 if (app.Environment.IsDevelopment())
 {

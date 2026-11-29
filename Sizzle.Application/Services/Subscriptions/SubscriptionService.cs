@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Logging;
+using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Subscriptions;
 using Sizzle.Application.Repositories;
 using Sizzle.Domain.Common;
@@ -8,7 +10,9 @@ namespace Sizzle.Application.Services.Subscriptions;
 
 public sealed class SubscriptionService(
     ISubscriptionOrderRepository orders,
+    IRepository<SubscriptionOrder> subscriptionOrderRepository,
     IUserFollowerRepository users,
+    IUnitOfWork unitOfWork,
     IStripeGateway gateway,
     ISubscriptionReadCache readCache,
     ILogger<SubscriptionService> logger) : ISubscriptionService
@@ -69,7 +73,8 @@ public sealed class SubscriptionService(
             Amount = gateway.GetPrice(plan),
             CreatedAt = DateTime.UtcNow
         };
-        await orders.AddAsync(order, cancellationToken);
+        subscriptionOrderRepository.Add(order);
+        await unitOfWork.CommitAsync(cancellationToken);
         var checkout = await gateway.CreateCheckoutAsync(order);
         logger.LogInformation("Subscription checkout created for order {OrderId} and user {UserId}", order.Id, userId);
         return new Result<SubscriptionCheckoutDto> { Value = checkout };
@@ -88,7 +93,7 @@ public sealed class SubscriptionService(
             return new Result();
         }
 
-        var order = await orders.GetAsync(payment.OrderId, cancellationToken);
+        var order = await subscriptionOrderRepository.GetAsync(cancellationToken, payment.OrderId);
         if (order == null || order.Currency != payment.Currency.ToUpperInvariant()
             || order.Amount * 100 != payment.AmountTotal)
         {
@@ -96,7 +101,7 @@ public sealed class SubscriptionService(
             return InvalidWebhook();
         }
 
-        var activated = await orders.ActivateAsync(order.Id, DateTime.UtcNow, cancellationToken);
+        var activated = await ActivateAsync(order, DateTime.UtcNow, cancellationToken);
         if (activated != null)
         {
             logger.LogInformation("Subscription order {OrderId} activated for user {UserId}", activated.Id, activated.UserId);
@@ -122,8 +127,59 @@ public sealed class SubscriptionService(
         return new SubscriptionStatusDto(remainingSeconds, history);
     }
 
+    private async Task<SubscriptionOrder?> ActivateAsync(SubscriptionOrder order, DateTime now, CancellationToken cancellationToken)
+    {
+        if (order.IsPaid)
+        {
+            return null;
+        }
+
+        var currentEnd = (await orders.GetPaidByUserAsync(order.UserId, cancellationToken))
+            .Where(item => item.ExpiresAt > now)
+            .Max(item => item.ExpiresAt);
+        var startsAt = currentEnd ?? now;
+
+        order.StartsAt = startsAt;
+        order.ExpiresAt = order.Plan switch
+        {
+            SubscriptionPlan.Monthly => startsAt.AddMonths(1),
+            SubscriptionPlan.HalfYearly => startsAt.AddMonths(6),
+            SubscriptionPlan.Yearly => startsAt.AddYears(1),
+            _ => throw new InvalidOperationException("Unknown subscription plan")
+        };
+        order.IsPaid = true;
+        await unitOfWork.CommitAsync(cancellationToken);
+        return order;
+    }
+
+    public async Task<Result<PageResponse<SubscriptionOrderListItemDto>>> GetSubscriptionOrdersAsync(IEnumerable<string> roles,
+        PaginationDto pagination, SubscriptionOrdersSortBy sortBy, SortDirection sortDirection,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsAdmin(roles))
+        {
+            return Forbidden<PageResponse<SubscriptionOrderListItemDto>>();
+        }
+
+        return new Result<PageResponse<SubscriptionOrderListItemDto>>
+        {
+            Value = await orders.GetSubscriptionOrdersAsync(pagination.PageIndex, pagination.PageSize,
+                pagination.Search, sortBy, sortDirection, cancellationToken)
+        };
+    }
+
     private static Result InvalidWebhook() => new()
     {
         Errors = [new Error { Key = ErrorKey.BadRequest, Message = "Invalid Stripe webhook" }]
+    };
+
+    private static bool IsAdmin(IEnumerable<string> roles)
+    {
+        return roles.Any(role => string.Equals(role, RoleNames.Admin, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static Result<T> Forbidden<T>() => new()
+    {
+        Errors = [new Error { Key = ErrorKey.Forbidden, Message = "Admin access required" }]
     };
 }

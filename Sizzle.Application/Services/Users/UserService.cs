@@ -2,7 +2,10 @@ using AutoMapper;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Sizzle.Application.Dtos;
+using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Users;
+using Sizzle.Application.Repositories;
 using Sizzle.Application.Services;
 using Sizzle.Domain.Common;
 using Sizzle.Domain.Entities;
@@ -167,11 +170,14 @@ public class UserService(
                 string.Join(", ", updateResult.Errors.Select(error => error.Code)));
         }
 
+        var roles = await userManager.GetRolesAsync(user);
+
         return new Result<ConfirmEmailResultDto>
         {
             Value = new ConfirmEmailResultDto
             {
-                JwtToken = jwtTokenService.GenerateToken(user.Id)
+                JwtToken = jwtTokenService.GenerateToken(user.Id, roles),
+                Roles = roles.ToArray()
             }
         };
     }
@@ -222,13 +228,16 @@ public class UserService(
             await SendRegistrationEmailAsync(dto.Email, code);
         }
 
+        var roles = await userManager.GetRolesAsync(user);
+
         return new Result<LoginResultDto>
         {
             Value = new LoginResultDto
             {
                 UserId = user.Id,
+                Roles = roles.ToArray(),
                 EmailConfirmed = user.EmailConfirmed,
-                JwtToken = user.EmailConfirmed ? jwtTokenService.GenerateToken(user.Id) : null
+                JwtToken = user.EmailConfirmed ? jwtTokenService.GenerateToken(user.Id, roles) : null
             }
         };
     }
@@ -272,12 +281,15 @@ public class UserService(
             logger.LogInformation("Google account linked for user {UserId}", user.Id);
         }
 
+        var roles = await userManager.GetRolesAsync(user);
+
         return new Result<LoginResultDto>
         {
             Value = new LoginResultDto
             {
                 UserId = user.Id,
-                JwtToken = jwtTokenService.GenerateToken(user.Id),
+                Roles = roles.ToArray(),
+                JwtToken = jwtTokenService.GenerateToken(user.Id, roles),
                 EmailConfirmed = user.EmailConfirmed,
                 IsNewUser = isNewUser
             }
@@ -358,6 +370,136 @@ public class UserService(
         return new Result();
     }
 
+    public async Task<Result<PageResponse<UserListItemDto>>> GetUsersAsync(IEnumerable<string> roles, string? search, PaginationDto pagination,
+        UsersSortBy sortBy, SortDirection sortDirection, CancellationToken cancellationToken = default)
+    {
+        if (!IsAdmin(roles))
+        {
+            return Forbidden<PageResponse<UserListItemDto>>();
+        }
+
+        IQueryable<ApplicationUser> query = userManager.Users.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var normalizedSearch = search.Trim().ToLower();
+            query = query.Where(user =>
+                user.Name.ToLower().Contains(normalizedSearch)
+                || (user.Email ?? string.Empty).ToLower().Contains(normalizedSearch));
+        }
+
+        query = sortBy switch
+        {
+            UsersSortBy.Email => sortDirection == SortDirection.Asc
+                ? query.OrderBy(user => user.Email).ThenBy(user => user.Id)
+                : query.OrderByDescending(user => user.Email).ThenByDescending(user => user.Id),
+            UsersSortBy.BannedUntilUtc => sortDirection == SortDirection.Asc
+                ? query.OrderBy(user => user.BannedUntilUtc).ThenBy(user => user.Id)
+                : query.OrderByDescending(user => user.BannedUntilUtc).ThenByDescending(user => user.Id),
+            _ => sortDirection == SortDirection.Asc
+                ? query.OrderBy(user => user.Name).ThenBy(user => user.Id)
+                : query.OrderByDescending(user => user.Name).ThenByDescending(user => user.Id)
+        };
+
+        var totalSize = await query.CountAsync(cancellationToken);
+        var offset = (long)pagination.PageIndex * pagination.PageSize;
+        if (offset > int.MaxValue)
+        {
+            return new Result<PageResponse<UserListItemDto>>
+            {
+                Value = new PageResponse<UserListItemDto>
+                {
+                    Data = [],
+                    TotalSize = totalSize,
+                    PageIndex = pagination.PageIndex,
+                    PageSize = pagination.PageSize
+                }
+            };
+        }
+
+        var users = await query.Skip((int)offset).Take(pagination.PageSize)
+            .Select(user => new
+            {
+                user.Id,
+                user.Email,
+                user.Name,
+                user.IsBannedForever,
+                user.BannedUntilUtc
+            })
+            .ToArrayAsync(cancellationToken);
+
+        return new Result<PageResponse<UserListItemDto>>
+        {
+            Value = new PageResponse<UserListItemDto>
+            {
+                Data = users.Select(user => new UserListItemDto(
+                    user.Id,
+                    user.Email ?? string.Empty,
+                    user.Name,
+                    fileService.GetFileUrl(Path.Combine(IconFolderName, user.Id.ToString())),
+                    user.IsBannedForever,
+                    user.BannedUntilUtc)).ToArray(),
+                TotalSize = totalSize,
+                PageIndex = pagination.PageIndex,
+                PageSize = pagination.PageSize
+            }
+        };
+    }
+
+    public async Task<Result> BanUserAsync(IEnumerable<string> roles, Guid targetUserId, int? days, string reason,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsAdmin(roles))
+        {
+            return Forbidden();
+        }
+
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return new Result { Errors = [new Error { Key = ErrorKey.BadRequest, Message = "Reason is required" }] };
+        }
+
+        if (days is <= 0)
+        {
+            return new Result { Errors = [new Error { Key = ErrorKey.BadRequest, Message = "Days must be greater than zero" }] };
+        }
+
+        var user = await userManager.FindByIdAsync(targetUserId.ToString());
+        if (user == null)
+        {
+            return new Result { Errors = [new Error { Key = ErrorKey.NotFound, Message = "User not found" }] };
+        }
+
+        DateTime? bannedUntilUtc = days.HasValue ? DateTime.UtcNow.AddDays(days.Value) : null;
+        var isForever = !days.HasValue;
+        user.IsBannedForever = isForever;
+        user.BannedUntilUtc = isForever ? null : bannedUntilUtc;
+        var updateResult = await userManager.UpdateAsync(user);
+        return updateResult.Succeeded
+            ? new Result()
+            : new Result { Errors = [new Error { Key = ErrorKey.UnexpectedError, Message = "Failed to update user ban" }] };
+    }
+
+    public async Task<Result> UnbanUserAsync(IEnumerable<string> roles, Guid targetUserId, CancellationToken cancellationToken = default)
+    {
+        if (!IsAdmin(roles))
+        {
+            return Forbidden();
+        }
+
+        var user = await userManager.FindByIdAsync(targetUserId.ToString());
+        if (user == null)
+        {
+            return new Result { Errors = [new Error { Key = ErrorKey.NotFound, Message = "User not found" }] };
+        }
+
+        user.BannedUntilUtc = null;
+        user.IsBannedForever = false;
+        var updateResult = await userManager.UpdateAsync(user);
+        return updateResult.Succeeded
+            ? new Result()
+            : new Result { Errors = [new Error { Key = ErrorKey.UnexpectedError, Message = "Failed to update user ban" }] };
+    }
+
     private async Task<Result<ApplicationUser>> GetUserAsync(Guid userId)
     {
         var user = await userManager.FindByIdAsync(userId.ToString());
@@ -382,6 +524,21 @@ public class UserService(
         return random.Next(1000000).ToString("D6");
     }
 
+    private static bool IsAdmin(IEnumerable<string> roles)
+    {
+        return roles.Any(role => string.Equals(role, RoleNames.Admin, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static Result Forbidden() => new()
+    {
+        Errors = [new Error { Key = ErrorKey.Forbidden, Message = "Admin access required" }]
+    };
+
+    private static Result<T> Forbidden<T>() => new()
+    {
+        Errors = [new Error { Key = ErrorKey.Forbidden, Message = "Admin access required" }]
+    };
+
     private async Task SendRegistrationEmailAsync(string email, string code)
     {
         await emailSender.SendEmailAsync(
@@ -389,4 +546,5 @@ public class UserService(
             "Registration confirmation",
             $"Confirm email to register in Sizzle. Confirmation code: {code}");
     }
+
 }

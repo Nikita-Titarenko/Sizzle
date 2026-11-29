@@ -4,6 +4,8 @@ public class LoginResultDto
 {
     public Guid UserId { get; init; }
 
+    public IReadOnlyList<string> Roles { get; init; } = [];
+
     public bool EmailConfirmed { get; init; }
 
     public bool IsNewUser { get; init; }

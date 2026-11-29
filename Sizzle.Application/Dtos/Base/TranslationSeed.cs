@@ -1,6 +1,6 @@
-namespace Sizzle.Infrastructure;
+namespace Sizzle.Application.Dtos.Base;
 
-internal sealed class TranslationSeed
+public sealed class TranslationSeed
 {
     public Guid Id { get; set; }
 
