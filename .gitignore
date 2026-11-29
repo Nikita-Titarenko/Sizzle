@@ -32,8 +32,13 @@ bld/
 [Oo]ut/
 [Ll]og/
 [Ll]ogs/
-!Sizzle.Application/Dtos/Logs/
-!Sizzle.Application/Dtos/Logs/**
+!**/[Ll]og/
+!**/[Ll]ogs/
+**/[Ll]og/**
+**/[Ll]ogs/**
+!**/[Ll]og/**/*.cs
+!**/[Ll]ogs/**/*.cs
+!**/*[Ll]og*.cs
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/
