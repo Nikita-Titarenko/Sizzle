@@ -1,0 +1,187 @@
+:host {
+  display: block;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) 1fr;
+  height: calc(100vh - var(--header-height) - 160px);
+  min-height: 460px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .alert,
+  .empty {
+    margin: 12px;
+  }
+
+  .more {
+    align-self: center;
+    margin: 8px;
+  }
+}
+
+.list-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+
+  .filters {
+    display: flex;
+    gap: 6px;
+  }
+
+  .chip {
+    padding: 4px 10px;
+  }
+
+  .btn app-icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.ticket {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-2);
+  }
+
+  &.active {
+    background: var(--accent-soft);
+  }
+
+  &.unread .subject {
+    color: var(--accent-dark);
+  }
+
+  .body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .top {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+
+    time {
+      margin-left: auto;
+      flex-shrink: 0;
+      font-size: 0.75rem;
+    }
+  }
+
+  .subject,
+  .who,
+  .preview {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .who,
+  .preview {
+    font-size: 0.8rem;
+  }
+
+  .dot {
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    margin-top: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+
+  app-status-view {
+    margin: auto;
+  }
+
+  app-ticket-chat {
+    flex: 1;
+  }
+}
+
+.new-ticket {
+  padding: 20px;
+  overflow-y: auto;
+
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+
+  > p {
+    margin: -6px 0 0;
+  }
+
+  .back {
+    display: none;
+  }
+}
+
+// One column on narrow screens: the list, or the open ticket with a back button.
+@media (max-width: 760px) {
+  .workspace {
+    grid-template-columns: 1fr;
+    height: calc(100vh - var(--header-height) - 120px);
+  }
+
+  .list {
+    border-right: 0;
+  }
+
+  .workspace.has-selection .list,
+  .workspace:not(.has-selection) .pane {
+    display: none;
+  }
+
+  .new-ticket .back {
+    display: inline-flex;
+  }
+}

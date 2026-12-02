@@ -15,14 +15,22 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
-/** The signed-in user: the API's JWT and the user ID read from it. */
-data class Session(val token: String, val userId: String)
+/** The signed-in user: the API's JWT and the user ID and roles read from it. */
+data class Session(val token: String, val userId: String, val roles: List<String> = emptyList()) {
+    val isAdmin: Boolean get() = roles.any { it.equals(ADMIN_ROLE, ignoreCase = true) }
+
+    companion object {
+        const val ADMIN_ROLE = "Admin"
+    }
+}
 
 /** Keeps the JWT in DataStore and exposes the current session. */
 class SessionStore(private val context: Context, private val scope: CoroutineScope) {
@@ -38,14 +46,31 @@ class SessionStore(private val context: Context, private val scope: CoroutineSco
 
     val userId: String? get() = _session.value?.userId
 
+    private val _banned = MutableStateFlow(false)
+
+    /**
+     * The API refused a request because this account is banned. Only support tickets keep working
+     * then, so the app points the user there. Cleared on sign-in and sign-out.
+     */
+    val banned: StateFlow<Boolean> = _banned.asStateFlow()
+
+    /** Called from the HTTP layer when a request with [token] was refused for a ban. */
+    fun onBanned(token: String) {
+        if (_session.value?.token == token) {
+            _banned.value = true
+        }
+    }
+
     suspend fun signIn(token: String) {
         val session = parse(token) ?: return
         context.settings.edit { it[TOKEN_KEY] = token }
+        _banned.value = false
         _session.value = session
     }
 
     suspend fun signOut() {
         context.settings.edit { it.remove(TOKEN_KEY) }
+        _banned.value = false
         _session.value = null
     }
 
@@ -71,6 +96,8 @@ class SessionStore(private val context: Context, private val scope: CoroutineSco
             "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier",
         )
 
+        val ROLE_CLAIMS = listOf("role", "http://schemas.microsoft.com/ws/2008/06/identity/claims/role")
+
         /** Reads the user ID from the token; returns null for a malformed or expired token. */
         fun parse(token: String): Session? {
             val payload = runCatching {
@@ -84,10 +111,17 @@ class SessionStore(private val context: Context, private val scope: CoroutineSco
                 return null
             }
             val userId = NAME_ID_CLAIMS.firstNotNullOfOrNull { payload.string(it) } ?: return null
-            return Session(token, userId)
+            return Session(token, userId, ROLE_CLAIMS.flatMap { payload.strings(it) })
         }
 
         fun JsonObject.string(name: String) = this[name]?.jsonPrimitive?.contentOrNull
         fun JsonObject.long(name: String) = this[name]?.jsonPrimitive?.longOrNull
+
+        /** A claim that is one string, or an array of them when the user has several. */
+        fun JsonObject.strings(name: String): List<String> = when (val value = this[name]) {
+            is JsonArray -> value.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+            is JsonPrimitive -> listOfNotNull(value.contentOrNull)
+            else -> emptyList()
+        }
     }
 }

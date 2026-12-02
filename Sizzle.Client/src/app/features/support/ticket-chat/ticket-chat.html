@@ -1,0 +1,100 @@
+<header class="chat-head">
+  <button
+    type="button"
+    class="icon-button back"
+    [attr.aria-label]="'support.back' | t"
+    (click)="back.emit()"
+  >
+    ←
+  </button>
+  <div class="title">
+    <strong>{{ ticket().subject }}</strong>
+    <span class="muted">
+      @if (admin()) {
+        {{ ticket().userName }} · {{ ticket().userEmail }} ·
+      }
+      {{ 'support.opened' | t: { date: (ticket().createdAt | date: 'medium') ?? '' } }}
+    </span>
+  </div>
+  @if (isClosed()) {
+    <span class="badge">{{ 'support.closed' | t }}</span>
+  } @else if (admin()) {
+    <button type="button" class="btn small outline" [disabled]="closing()" (click)="close()">
+      {{ 'support.close' | t }}
+    </button>
+  }
+</header>
+
+<div class="messages" #scroller>
+  @if (hasEarlier()) {
+    <button
+      type="button"
+      class="btn small ghost earlier"
+      [disabled]="loading()"
+      (click)="loadEarlier()"
+    >
+      {{ 'support.earlier' | t }}
+    </button>
+  }
+  @if (loadError()) {
+    <p class="alert">
+      {{ loadError() }}
+      <button type="button" class="btn small outline" (click)="load(0)">
+        {{ 'common.tryAgain' | t }}
+      </button>
+    </p>
+  }
+  @for (message of messages(); track message.id) {
+    <div class="message" [class.mine]="isMine(message)" [class.staff]="message.isAdminMessage">
+      @if (!isMine(message)) {
+        <app-user-avatar [name]="message.senderName || '?'" [imageUrl]="message.senderImageUrl" />
+      }
+      <div class="bubble">
+        <div class="meta">
+          <span class="name">
+            {{ isMine(message) ? ('support.you' | t) : message.senderName }}
+          </span>
+          @if (message.isAdminMessage) {
+            <span class="badge warn">{{ 'support.team' | t }}</span>
+          }
+          <time [attr.datetime]="message.createdAt">{{ message.createdAt | date: 'short' }}</time>
+        </div>
+        <p>{{ message.text }}</p>
+      </div>
+    </div>
+  }
+  @if (loading() && !messages().length) {
+    <app-loader />
+  }
+</div>
+
+@if (error()) {
+  <p class="alert send-error">{{ error() }}</p>
+}
+
+@if (isClosed()) {
+  <p class="muted closed-note">
+    {{ (admin() ? 'support.closedNoteAdmin' : 'support.closedNote') | t }}
+  </p>
+} @else {
+  <form class="composer" (ngSubmit)="send()">
+    <textarea
+      name="text"
+      rows="2"
+      [maxlength]="maxLength"
+      [placeholder]="'support.messagePlaceholder' | t"
+      [attr.aria-label]="'support.messagePlaceholder' | t"
+      [ngModel]="text()"
+      (ngModelChange)="text.set($event)"
+      (keydown)="onKeydown($event)"
+    ></textarea>
+    <button
+      type="submit"
+      class="btn"
+      [disabled]="sending() || !text().trim()"
+      [attr.aria-label]="'support.send' | t"
+    >
+      <app-icon name="share" />
+    </button>
+  </form>
+}

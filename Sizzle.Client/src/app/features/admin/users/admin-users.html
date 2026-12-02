@@ -1,0 +1,165 @@
+<div class="admin-toolbar">
+  <input
+    type="search"
+    [placeholder]="'admin.users.search' | t"
+    [attr.aria-label]="'admin.users.search' | t"
+    [ngModel]="list.search()"
+    (ngModelChange)="list.setSearch($event)"
+  />
+  @if (list.page(); as page) {
+    <span class="muted count">{{ 'admin.total' | t: { count: page.totalSize } }}</span>
+  }
+</div>
+
+@if (actionError()) {
+  <p class="alert">{{ actionError() }}</p>
+}
+
+@if (list.error() && !list.page()) {
+  <app-status-view [heading]="'errors.title' | t" [message]="list.error()">
+    <button type="button" class="btn" (click)="list.load()">{{ 'common.tryAgain' | t }}</button>
+  </app-status-view>
+} @else if (list.page(); as page) {
+  @if (page.data.length) {
+    <div class="data-table" [class.loading]="list.loading()">
+      <table>
+        <thead>
+          <tr>
+            <th>
+              <app-sort-header [list]="list" by="Name" [label]="'admin.users.name' | t" />
+            </th>
+            <th>
+              <app-sort-header [list]="list" by="Email" [label]="'auth.email' | t" />
+            </th>
+            <th>
+              <app-sort-header
+                [list]="list"
+                by="BannedUntilUtc"
+                [label]="'admin.users.status' | t"
+              />
+            </th>
+            <th class="actions">
+              <span class="sr-only">{{ 'admin.actions' | t }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of page.data; track user.id) {
+            <tr>
+              <td>
+                <a class="row user" [routerLink]="['/users', user.id]">
+                  <app-user-avatar [name]="user.name" [imageUrl]="user.imageUrl" />
+                  {{ user.name }}
+                </a>
+              </td>
+              <td>{{ user.email }}</td>
+              <td>
+                @if (user.isBannedForever) {
+                  <span class="badge bad">{{ 'admin.users.bannedForever' | t }}</span>
+                } @else if (isBanned(user)) {
+                  <span class="badge bad">
+                    {{
+                      'admin.users.bannedUntil'
+                        | t: { date: (user.bannedUntilUtc | date: 'short') ?? '' }
+                    }}
+                  </span>
+                } @else {
+                  <span class="badge ok">{{ 'admin.users.active' | t }}</span>
+                }
+              </td>
+              <td class="actions">
+                @if (user.id !== auth.userId()) {
+                  @if (isBanned(user)) {
+                    <button
+                      type="button"
+                      class="btn small outline"
+                      [disabled]="busyId() === user.id"
+                      (click)="unban(user)"
+                    >
+                      {{ 'admin.users.unban' | t }}
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="btn small danger"
+                      [disabled]="busyId() === user.id"
+                      (click)="openBan(user)"
+                    >
+                      {{ 'admin.users.ban' | t }}
+                    </button>
+                  }
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager
+      [pageIndex]="page.pageIndex"
+      [pageSize]="page.pageSize"
+      [total]="page.totalSize"
+      (change)="list.load($event)"
+    />
+  } @else {
+    <p class="muted">{{ 'admin.nothingFound' | t }}</p>
+  }
+} @else {
+  <app-loader />
+}
+
+<dialog #banDialog class="modal" (close)="banTarget.set(null)">
+  @if (banTarget(); as user) {
+    <form class="form" (ngSubmit)="ban()">
+      <div>
+        <h2>{{ 'admin.users.banTitle' | t: { name: user.name } }}</h2>
+        <p class="muted">{{ user.email }}</p>
+      </div>
+      <label class="row check">
+        <input
+          type="checkbox"
+          name="forever"
+          [ngModel]="banForever()"
+          (ngModelChange)="banForever.set($event)"
+        />
+        {{ 'admin.users.forever' | t }}
+      </label>
+      @if (!banForever()) {
+        <label>
+          {{ 'admin.users.days' | t }}
+          <input
+            type="number"
+            name="days"
+            min="1"
+            step="1"
+            required
+            [ngModel]="banDays()"
+            (ngModelChange)="banDays.set($event)"
+          />
+        </label>
+      }
+      <label>
+        {{ 'admin.users.reason' | t }}
+        <textarea
+          name="reason"
+          required
+          maxlength="500"
+          [placeholder]="'admin.users.reasonPlaceholder' | t"
+          [ngModel]="banReason()"
+          (ngModelChange)="banReason.set($event)"
+        ></textarea>
+      </label>
+      @if (banError()) {
+        <p class="alert">{{ banError() }}</p>
+      }
+      <div class="buttons">
+        <button type="button" class="btn ghost" (click)="closeBan()">
+          {{ 'common.cancel' | t }}
+        </button>
+        <button type="submit" class="btn danger" [disabled]="busyId() === user.id">
+          {{ 'admin.users.ban' | t }}
+        </button>
+      </div>
+    </form>
+  }
+</dialog>

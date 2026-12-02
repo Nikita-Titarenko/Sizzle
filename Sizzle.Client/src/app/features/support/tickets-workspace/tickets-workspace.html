@@ -1,0 +1,156 @@
+<div class="workspace card" [class.has-selection]="selected() || composing()">
+  <aside class="list">
+    <div class="list-head">
+      <div class="filters" role="group" [attr.aria-label]="'support.filter' | t">
+        @for (f of filters; track f.value) {
+          <button
+            type="button"
+            class="chip"
+            [class.on]="filter() === f.value"
+            (click)="setFilter(f.value)"
+          >
+            {{ f.label | t }}
+          </button>
+        }
+      </div>
+      @if (!admin()) {
+        <button type="button" class="btn small" (click)="startNew()">
+          <app-icon name="plus" />
+          {{ 'support.new' | t }}
+        </button>
+      }
+    </div>
+
+    @if (loadError() && !tickets().length) {
+      <p class="alert">
+        {{ loadError() }}
+        <button type="button" class="btn small outline" (click)="load(0)">
+          {{ 'common.tryAgain' | t }}
+        </button>
+      </p>
+    }
+
+    <ul>
+      @for (t of tickets(); track t.id) {
+        <li>
+          <button
+            type="button"
+            class="ticket"
+            [class.active]="selected()?.id === t.id"
+            [class.unread]="unread().has(t.id)"
+            (click)="select(t)"
+          >
+            @if (admin()) {
+              <app-user-avatar [name]="t.userName || t.userEmail" [imageUrl]="t.imageUrl" />
+            }
+            <span class="body">
+              <span class="top">
+                <strong class="subject">{{ t.subject }}</strong>
+                <time class="muted">{{ t.updatedAt | date: 'short' }}</time>
+              </span>
+              @if (admin()) {
+                <span class="muted who">{{ t.userName }} · {{ t.userEmail }}</span>
+              }
+              <span class="muted preview">
+                @if (t.lastMessageIsAdmin) {
+                  <b>{{ (admin() ? 'support.team' : 'support.teamReply') | t }}:</b>
+                }
+                {{ t.lastMessageText }}
+              </span>
+            </span>
+            @if (isClosed(t)) {
+              <span class="badge">{{ 'support.closed' | t }}</span>
+            } @else if (unread().has(t.id)) {
+              <span class="dot" [attr.aria-label]="'support.unread' | t"></span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+
+    @if (loading()) {
+      <app-loader />
+    } @else if (tickets().length < total()) {
+      <button type="button" class="btn small ghost more" (click)="loadMore()">
+        {{ 'support.more' | t }}
+      </button>
+    } @else if (!tickets().length && !loadError()) {
+      <p class="muted empty">
+        {{ (admin() ? 'support.emptyAdmin' : 'support.empty') | t }}
+      </p>
+    }
+  </aside>
+
+  <section class="pane">
+    @if (selected(); as t) {
+      <app-ticket-chat
+        [ticket]="t"
+        [admin]="admin()"
+        (back)="select(null)"
+        (closed)="onClosed($event)"
+        (sent)="onSent($event)"
+      />
+    } @else if (composing()) {
+      <form class="form new-ticket" (ngSubmit)="create()">
+        <div class="row">
+          <button
+            type="button"
+            class="icon-button back"
+            [attr.aria-label]="'support.back' | t"
+            (click)="composing.set(false)"
+          >
+            ←
+          </button>
+          <h2>{{ 'support.newTitle' | t }}</h2>
+        </div>
+        <p class="muted">{{ 'support.newIntro' | t }}</p>
+        <label>
+          {{ 'support.subject' | t }}
+          <input
+            name="subject"
+            required
+            maxlength="200"
+            [placeholder]="'support.subjectPlaceholder' | t"
+            [ngModel]="subject()"
+            (ngModelChange)="subject.set($event)"
+          />
+        </label>
+        <label>
+          {{ 'support.message' | t }}
+          <textarea
+            name="text"
+            required
+            maxlength="4000"
+            rows="6"
+            [placeholder]="'support.messagePlaceholder' | t"
+            [ngModel]="firstMessage()"
+            (ngModelChange)="firstMessage.set($event)"
+          ></textarea>
+        </label>
+        @if (createError()) {
+          <p class="alert">{{ createError() }}</p>
+        }
+        <div class="row">
+          <span class="spacer"></span>
+          <button
+            type="submit"
+            class="btn"
+            [disabled]="creating() || !subject().trim() || !firstMessage().trim()"
+          >
+            {{ (creating() ? 'support.sending' : 'support.create') | t }}
+          </button>
+        </div>
+      </form>
+    } @else {
+      <app-status-view
+        kind="empty"
+        [heading]="(admin() ? 'support.pickAdmin' : 'support.pick') | t"
+        [message]="(admin() ? 'support.pickAdminHint' : 'support.pickHint') | t"
+      >
+        @if (!admin()) {
+          <button type="button" class="btn" (click)="startNew()">{{ 'support.new' | t }}</button>
+        }
+      </app-status-view>
+    }
+  </section>
+</div>

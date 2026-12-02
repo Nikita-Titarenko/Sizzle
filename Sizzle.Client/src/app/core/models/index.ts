@@ -6,3 +6,5 @@ export * from './user.model';
 export * from './notification.model';
 export * from './subscription.model';
 export * from './monetization.model';
+export * from './admin.model';
+export * from './ticket.model';

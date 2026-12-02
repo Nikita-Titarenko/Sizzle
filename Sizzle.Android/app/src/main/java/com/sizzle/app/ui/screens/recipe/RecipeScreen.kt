@@ -56,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.sizzle.app.AppContainer
 import com.sizzle.app.R
@@ -65,6 +66,7 @@ import com.sizzle.app.data.api.failure
 import com.sizzle.app.data.api.message
 import com.sizzle.app.data.api.runApi
 import com.sizzle.app.data.model.RecipeDetails
+import com.sizzle.app.ui.LocalAppContainer
 import com.sizzle.app.ui.appViewModel
 import com.sizzle.app.ui.components.AiImageBadge
 import com.sizzle.app.ui.currentUserId
@@ -288,6 +290,7 @@ fun RecipeScreen(id: String, navigator: Navigator) {
     val userId = currentUserId()
     val recipe = vm.recipe
     val isOwner = recipe != null && recipe.userId == userId
+    val isAdmin = LocalAppContainer.current.session.session.collectAsStateWithLifecycle().value?.isAdmin == true
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var scaling by remember { mutableStateOf<RecipeIngredient?>(null) }
     scaling?.let { ingredient ->
@@ -322,6 +325,9 @@ fun RecipeScreen(id: String, navigator: Navigator) {
                     }
                     if (isOwner) {
                         IconButton(onClick = { navigator.editRecipe(id) }) { Icon(Icons.Outlined.Edit, stringResource(R.string.common_edit)) }
+                    }
+                    // Admins may delete anyone's recipe.
+                    if (isOwner || isAdmin) {
                         IconButton(onClick = { confirmDelete = true }) {
                             Icon(Icons.Outlined.Delete, stringResource(R.string.common_delete), tint = Sizzle.colors.danger)
                         }
