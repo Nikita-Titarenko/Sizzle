@@ -190,6 +190,9 @@ namespace Sizzle.Infrastructure.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
+                    b.Property<string>("BanReason")
+                        .HasColumnType("longtext");
+
                     b.Property<DateTime?>("BannedUntilUtc")
                         .HasColumnType("datetime(6)");
 

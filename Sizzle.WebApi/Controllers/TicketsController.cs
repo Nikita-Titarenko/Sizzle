@@ -56,6 +56,17 @@ public sealed class TicketsController(
         return result.IsSuccess ? Ok(result.Value) : HandleErrors(result);
     }
 
+    [AllowBanned]
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType(typeof(SupportTicketListItemDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(List<Error>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(List<Error>), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<SupportTicketListItemDto>> GetTicket(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await ticketService.GetTicketAsync(GetUserId(), GetUserRoles(), id, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : HandleErrors(result);
+    }
+
     /// <summary>Get a paged message history for a ticket.</summary>
     /// <remarks>
     /// <para>ErrorKey.Incorrect — missing or invalid JWT (401).</para>

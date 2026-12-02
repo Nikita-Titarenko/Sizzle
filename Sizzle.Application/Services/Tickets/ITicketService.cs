@@ -12,7 +12,10 @@ public interface ITicketService
         CancellationToken cancellationToken = default);
 
     Task<Result<PageResponse<SupportTicketListItemDto>>> GetTicketsAsync(Guid userId, IEnumerable<string> roles, PaginationDto pagination,
-        SupportTicketsSortBy sortBy, SortDirection sortDirection, IEnumerable<SupportTicketStatus> statuses,
+        SupportTicketsSortBy sortBy, SortDirection sortDirection, IEnumerable<SupportTicketStatus>? statuses,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<SupportTicketListItemDto>> GetTicketAsync(Guid userId, IEnumerable<string> roles, Guid ticketId,
         CancellationToken cancellationToken = default);
 
     Task<Result<PageResponse<SupportTicketMessageDto>>> GetMessagesAsync(Guid userId, IEnumerable<string> roles, Guid ticketId, PaginationDto pagination,

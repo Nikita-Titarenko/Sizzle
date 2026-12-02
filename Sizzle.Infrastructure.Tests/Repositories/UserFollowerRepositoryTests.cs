@@ -58,3 +58,4 @@ public class UserFollowerRepositoryTests : InMemoryRepositoryTest
         Assert.Null(await repository.GetAsync(follower, following));
     }
 }
+

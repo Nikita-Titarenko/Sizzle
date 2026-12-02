@@ -11,3 +11,4 @@ public class DeviceToken
 
     public DateTime UpdatedAt { get; set; }
 }
+

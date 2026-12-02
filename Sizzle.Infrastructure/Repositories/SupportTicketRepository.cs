@@ -16,7 +16,7 @@ public sealed class SupportTicketRepository(ApplicationDbContext dbContext, ILog
     private readonly ILogger<SupportTicketRepository> logger = logger ?? NullLogger<SupportTicketRepository>.Instance;
 
     public async Task<PageResponse<SupportTicketListItemDto>> GetTicketsAsync(Guid? userId, int pageIndex, int pageSize,
-        SupportTicketsSortBy sortBy, SortDirection sortDirection, IEnumerable<SupportTicketStatus> statuses,
+        SupportTicketsSortBy sortBy, SortDirection sortDirection, IEnumerable<SupportTicketStatus>? statuses,
         CancellationToken cancellationToken = default)
     {
         logger.LogInformation("db.support_tickets.get_page");
@@ -26,21 +26,24 @@ public sealed class SupportTicketRepository(ApplicationDbContext dbContext, ILog
             baseQuery = baseQuery.Where(ticket => ticket.UserId == userId.Value);
         }
 
-        var selectedStatuses = statuses
-            .Where(Enum.IsDefined)
-            .Distinct()
-            .DefaultIfEmpty(SupportTicketStatus.Open)
-            .ToList();
-
-        if (selectedStatuses.Count < AllStatusesCount)
+        if (statuses != null)
         {
-            if (selectedStatuses.Contains(SupportTicketStatus.Open))
+            var selectedStatuses = statuses
+                .Where(Enum.IsDefined)
+                .Distinct()
+                .DefaultIfEmpty(SupportTicketStatus.Open)
+                .ToList();
+
+            if (selectedStatuses.Count < AllStatusesCount)
             {
-                baseQuery = baseQuery.Where(ticket => !ticket.IsClosed);
-            }
-            else if (selectedStatuses.Contains(SupportTicketStatus.Closed))
-            {
-                baseQuery = baseQuery.Where(ticket => ticket.IsClosed);
+                if (selectedStatuses.Contains(SupportTicketStatus.Open))
+                {
+                    baseQuery = baseQuery.Where(ticket => !ticket.IsClosed);
+                }
+                else if (selectedStatuses.Contains(SupportTicketStatus.Closed))
+                {
+                    baseQuery = baseQuery.Where(ticket => ticket.IsClosed);
+                }
             }
         }
 

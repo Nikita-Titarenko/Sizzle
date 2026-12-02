@@ -49,7 +49,7 @@ public sealed class UserReadCache(IDistributedCache cache, IOptions<RecipeCacheO
             await cache.SetAsync(entry.Key, JsonSerializer.SerializeToUtf8Bytes(value),
                 new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = Duration });
             await redis!.SortedSetAddAsync(RegistryKey, JsonSerializer.Serialize(entry),
-                DateTimeOffset.UtcNow.Add(Duration).ToUnixTimeMilliseconds());
+                ToUnixMilliseconds(DateTime.UtcNow.Add(Duration)));
             if (value is List<UserDto> users)
             {
                 foreach (var user in users)
@@ -59,7 +59,7 @@ public sealed class UserReadCache(IDistributedCache cache, IOptions<RecipeCacheO
                     await cache.SetAsync(profile.Key, JsonSerializer.SerializeToUtf8Bytes(user),
                         new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = Duration });
                     await redis.SortedSetAddAsync(RegistryKey, JsonSerializer.Serialize(profile),
-                        DateTimeOffset.UtcNow.Add(Duration).ToUnixTimeMilliseconds());
+                        ToUnixMilliseconds(DateTime.UtcNow.Add(Duration)));
                 }
             }
             return value;
@@ -135,7 +135,7 @@ public sealed class UserReadCache(IDistributedCache cache, IOptions<RecipeCacheO
 
     private async Task<List<(Entry Entry, TimeSpan Remaining)>> ActiveEntriesAsync()
     {
-        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var now = ToUnixMilliseconds(DateTime.UtcNow);
         await redis!.SortedSetRemoveRangeByScoreAsync(RegistryKey, double.NegativeInfinity, now);
         var result = new List<(Entry, TimeSpan)>();
         foreach (var item in await redis.SortedSetRangeByScoreWithScoresAsync(RegistryKey, now + 1))
@@ -162,6 +162,9 @@ public sealed class UserReadCache(IDistributedCache cache, IOptions<RecipeCacheO
 
     private static string Key(string kind, Guid userId, string origin) => $"{Prefix}{origin}:{kind}:{userId:N}";
 
+    private static long ToUnixMilliseconds(DateTime value) =>
+        (value.ToUniversalTime() - DateTime.UnixEpoch).Ticks / TimeSpan.TicksPerMillisecond;
+
     private static UserDto WithOrigin(UserDto user, string origin) => new()
     {
         Id = user.Id,
@@ -173,3 +176,4 @@ public sealed class UserReadCache(IDistributedCache cache, IOptions<RecipeCacheO
 
     private sealed record Entry(string Key, string Kind, Guid UserId, string Origin);
 }
+

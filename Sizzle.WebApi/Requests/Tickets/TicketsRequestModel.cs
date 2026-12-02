@@ -7,7 +7,7 @@ namespace Sizzle.WebApi.Requests.Tickets;
 
 public sealed class TicketsRequestModel : PaginationRequestModel
 {
-    public IEnumerable<SupportTicketStatus> Statuses { get; init; }
+    public IEnumerable<SupportTicketStatus>? Statuses { get; init; }
 
     public SupportTicketsSortBy SortBy { get; init; } = SupportTicketsSortBy.UpdatedAt;
 

@@ -79,11 +79,11 @@ public sealed class TicketService(
 
     public async Task<Result<PageResponse<SupportTicketListItemDto>>> GetTicketsAsync(Guid userId, IEnumerable<string> roles,
         PaginationDto pagination,
-        SupportTicketsSortBy sortBy, SortDirection sortDirection, IEnumerable<SupportTicketStatus> statuses,
+        SupportTicketsSortBy sortBy, SortDirection sortDirection, IEnumerable<SupportTicketStatus>? statuses,
         CancellationToken cancellationToken = default)
     {
         var isAdmin = IsAdmin(roles);
-        var statusList = statuses
+        var statusList = statuses?
             .Where(Enum.IsDefined)
             .Distinct()
             .DefaultIfEmpty(SupportTicketStatus.Open)
@@ -101,6 +101,36 @@ public sealed class TicketService(
                 TotalSize = page.TotalSize,
                 PageIndex = page.PageIndex,
                 PageSize = page.PageSize
+            }
+        };
+    }
+
+    public async Task<Result<SupportTicketListItemDto>> GetTicketAsync(Guid userId, IEnumerable<string> roles, Guid ticketId,
+        CancellationToken cancellationToken = default)
+    {
+        var isAdmin = IsAdmin(roles);
+        var ticket = await supportTicketRepository.GetTicketAsync(ticketId, cancellationToken);
+        if (ticket == null)
+        {
+            return new Result<SupportTicketListItemDto>
+            {
+                Errors = [new Error { Key = ErrorKey.NotFound, Message = "Ticket not found" }]
+            };
+        }
+
+        if (!isAdmin && ticket.UserId != userId)
+        {
+            return new Result<SupportTicketListItemDto>
+            {
+                Errors = [new Error { Key = ErrorKey.NotFound, Message = "Ticket not found" }]
+            };
+        }
+
+        return new Result<SupportTicketListItemDto>
+        {
+            Value = ticket with
+            {
+                ImageUrl = fileService.GetFileUrl(Path.Combine(IconFolderName, ticket.UserId.ToString()))
             }
         };
     }

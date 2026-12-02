@@ -10,3 +10,4 @@ public sealed record AdEarningListItemDto(
     string StripeTransferId,
     DateTime CreatedAt);
 
+

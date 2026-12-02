@@ -7,3 +7,4 @@ public sealed record AdEarningDto(
     string Currency,
     string StripeTransferId,
     DateTime CreatedAt);
+

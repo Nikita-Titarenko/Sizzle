@@ -99,3 +99,4 @@ public class UserFollowerServiceTests
         await recipeCache.Received(1).UpdateFollowAsync(follower, following, false);
     }
 }
+

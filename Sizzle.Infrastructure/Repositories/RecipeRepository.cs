@@ -380,3 +380,4 @@ public class RecipeRepository(ApplicationDbContext dbContext, ILogger<RecipeRepo
             .SumAsync(recipe => recipe.AdViewCount, cancellationToken);
     }
 }
+

@@ -22,6 +22,8 @@ public class ApplicationUser : IdentityUser<Guid>
 
     public DateTime? BannedUntilUtc { get; set; }
 
+    public string? BanReason { get; set; }
+
     public ICollection<Recipe> Recipes { get; set; } = [];
 
     public ICollection<ApplicationUserRecipe> ApplicationUserRecipes { get; set; } = [];
@@ -40,3 +42,4 @@ public class ApplicationUser : IdentityUser<Guid>
 
     public ICollection<SupportTicketMessage> SupportTicketMessages { get; set; } = [];
 }
+

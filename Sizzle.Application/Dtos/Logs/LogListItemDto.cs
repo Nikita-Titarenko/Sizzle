@@ -5,3 +5,4 @@ public sealed record LogListItemDto(
     LogSeverity Severity,
     string Text);
 
+

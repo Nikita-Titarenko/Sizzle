@@ -473,6 +473,7 @@ public class UserService(
         var isForever = !days.HasValue;
         user.IsBannedForever = isForever;
         user.BannedUntilUtc = isForever ? null : bannedUntilUtc;
+        user.BanReason = reason.Trim();
         var updateResult = await userManager.UpdateAsync(user);
         return updateResult.Succeeded
             ? new Result()
@@ -494,6 +495,7 @@ public class UserService(
 
         user.BannedUntilUtc = null;
         user.IsBannedForever = false;
+        user.BanReason = null;
         var updateResult = await userManager.UpdateAsync(user);
         return updateResult.Succeeded
             ? new Result()
@@ -548,3 +550,4 @@ public class UserService(
     }
 
 }
+

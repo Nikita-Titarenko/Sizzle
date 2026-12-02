@@ -10,3 +10,4 @@ public sealed record SupportTicketMessageDto(
     bool IsAdminMessage,
     string Text,
     DateTime CreatedAt);
+

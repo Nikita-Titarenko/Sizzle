@@ -36,7 +36,7 @@ public sealed class IngredientReadCache(IDistributedCache cache, IOptions<Recipe
             await cache.SetAsync(entry.Key, JsonSerializer.SerializeToUtf8Bytes(value),
                 new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = Duration });
             await redis!.SortedSetAddAsync(RegistryKey, JsonSerializer.Serialize(entry),
-                DateTimeOffset.UtcNow.Add(Duration).ToUnixTimeMilliseconds());
+                ToUnixMilliseconds(DateTime.UtcNow.Add(Duration)));
             return value;
         }
         finally
@@ -52,7 +52,7 @@ public sealed class IngredientReadCache(IDistributedCache cache, IOptions<Recipe
         var token = await AcquireAsync();
         try
         {
-            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var now = ToUnixMilliseconds(DateTime.UtcNow);
             await redis!.SortedSetRemoveRangeByScoreAsync(RegistryKey, double.NegativeInfinity, now);
             foreach (var member in await redis.SortedSetRangeByScoreAsync(RegistryKey, now + 1))
             {
@@ -101,4 +101,8 @@ public sealed class IngredientReadCache(IDistributedCache cache, IOptions<Recipe
     }
 
     private sealed record Entry(string Key, GetAllIngredientsDto Query);
+
+    private static long ToUnixMilliseconds(DateTime value) =>
+        (value.ToUniversalTime() - DateTime.UnixEpoch).Ticks / TimeSpan.TicksPerMillisecond;
 }
+

@@ -350,7 +350,7 @@ public class RecipeService(IRecipeRepository recipeRepository, IRecipeStepReposi
         }
 
         var followingIds = await followerRepository.GetFollowingIdsAsync(userId, cancellationToken);
-        var newerThan = entries.Count == 0 ? DateTime.UnixEpoch : entries.Max(item => item.Recipe.CreationDate);
+        var newerThan = entries.Count == 0 ? DateTime.MinValue : entries.Max(item => item.Recipe.CreationDate);
         var celebrityEntries = await followingFeedCache.GetCelebrityRecipesAsync(followingIds, newerThan,
             cacheOptions.Value.CelebrityFeedTakePerAuthor, cancellationToken);
         var merged = entries.Concat(celebrityEntries)

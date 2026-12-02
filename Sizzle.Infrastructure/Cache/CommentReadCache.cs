@@ -44,7 +44,7 @@ public sealed class CommentReadCache(IDistributedCache cache, IOptions<RecipeCac
             await cache.SetAsync(entry.Key, JsonSerializer.SerializeToUtf8Bytes(page),
                 new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = Duration });
             await redis!.SortedSetAddAsync(RegistryKey(recipeId), JsonSerializer.Serialize(entry),
-                DateTimeOffset.UtcNow.Add(Duration).ToUnixTimeMilliseconds());
+                ToUnixMilliseconds(DateTime.UtcNow.Add(Duration)));
             return page;
         }
         finally
@@ -95,7 +95,7 @@ public sealed class CommentReadCache(IDistributedCache cache, IOptions<RecipeCac
                     PageIndex = targetIndex, PageSize = group.Key.PageSize
                 }, remainingForNewPage);
                 await redis!.SortedSetAddAsync(RegistryKey(comment.RecipeId), JsonSerializer.Serialize(newPage),
-                    DateTimeOffset.UtcNow.Add(remainingForNewPage).ToUnixTimeMilliseconds());
+                    ToUnixMilliseconds(DateTime.UtcNow.Add(remainingForNewPage)));
             }
         }
         finally
@@ -148,7 +148,7 @@ public sealed class CommentReadCache(IDistributedCache cache, IOptions<RecipeCac
     {
         var registry = RegistryKey(recipeId);
         await redis!.SortedSetRemoveRangeByScoreAsync(registry, double.NegativeInfinity,
-            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            ToUnixMilliseconds(DateTime.UtcNow));
         var pages = new List<(Entry, PageResponse<CommentDto>, TimeSpan)>();
         foreach (var member in await redis.SortedSetRangeByRankAsync(registry))
         {
@@ -192,5 +192,9 @@ public sealed class CommentReadCache(IDistributedCache cache, IOptions<RecipeCac
     private static string RegistryKey(Guid recipeId) => $"{RegistryPrefix}{recipeId:N}";
     private static string LockKey(Guid recipeId) => $"{LockPrefix}{recipeId:N}";
 
+    private static long ToUnixMilliseconds(DateTime value) =>
+        (value.ToUniversalTime() - DateTime.UnixEpoch).Ticks / TimeSpan.TicksPerMillisecond;
+
     private sealed record Entry(string Key, string Origin, int PageIndex, int PageSize);
 }
+

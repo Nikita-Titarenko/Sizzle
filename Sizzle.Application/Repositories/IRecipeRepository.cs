@@ -37,3 +37,4 @@ public interface IRecipeRepository : IRepository<Recipe>
 
 	Task<Recipe?> GetOwnedByUserAsync(Guid recipeId, Guid applicationUserId, CancellationToken cancellationToken = default);
 }
+

@@ -18,3 +18,4 @@ public sealed class AdEarning
 
     public DateTime CreatedAt { get; set; }
 }
+

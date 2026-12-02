@@ -15,3 +15,4 @@ public sealed record SupportTicketListItemDto(
     string LastMessageText,
     DateTime? LastMessageAt,
     bool LastMessageIsAdmin);
+

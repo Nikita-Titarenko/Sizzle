@@ -11,3 +11,4 @@ public interface IFollowingFeedCache
     Task RemoveRecipeAsync(Guid authorId, Guid recipeId, IReadOnlyCollection<Guid> followerIds, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<FollowingFeedCacheEntry>> GetCelebrityRecipesAsync(IReadOnlyCollection<Guid> authorIds, DateTime newerThan, int takePerAuthor, CancellationToken cancellationToken = default);
 }
+

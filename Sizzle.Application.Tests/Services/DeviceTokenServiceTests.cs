@@ -92,3 +92,4 @@ public class DeviceTokenServiceTests
         await unitOfWork.Received(1).CommitAsync();
     }
 }
+

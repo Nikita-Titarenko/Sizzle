@@ -32,3 +32,4 @@ public class RecipeDto
 
     public DateTime CreationDate { get; init; }
 }
+

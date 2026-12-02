@@ -8,6 +8,8 @@ namespace Sizzle.WebApi.Middlewares;
 
 public sealed class UserBannedMiddleware(RequestDelegate next)
 {
+    private const string BanReasonParameterKey = "reason";
+
     public async Task InvokeAsync(HttpContext context, UserManager<ApplicationUser> userManager)
     {
         var endpoint = context.GetEndpoint();
@@ -33,7 +35,11 @@ public sealed class UserBannedMiddleware(RequestDelegate next)
                         new Error
                         {
                             Key = ErrorKey.Forbidden,
-                            Message = "User is banned"
+                            Message = "User is banned",
+                            Parameters = new Dictionary<string, string>
+                            {
+                                [BanReasonParameterKey] = user?.BanReason ?? string.Empty
+                            }
                         }
                     });
                     return;

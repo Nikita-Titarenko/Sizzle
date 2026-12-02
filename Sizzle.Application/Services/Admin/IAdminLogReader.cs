@@ -11,3 +11,4 @@ public interface IAdminLogReader
         LogsSortBy sortBy, SortDirection sortDirection, LogSeverity? severity,
         DateTime? fromUtc, DateTime? toUtc, CancellationToken cancellationToken = default);
 }
+

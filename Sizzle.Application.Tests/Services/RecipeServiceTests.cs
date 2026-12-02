@@ -1456,3 +1456,4 @@ public class RecipeServiceTests
         CategoryId = Guid.NewGuid()
     };
 }
+

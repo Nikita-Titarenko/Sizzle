@@ -40,3 +40,4 @@ public class Recipe
 
     public ICollection<Comment> Comments { get; set; } = [];
 }
+
