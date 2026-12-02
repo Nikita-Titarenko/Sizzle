@@ -310,13 +310,15 @@ data class LoginResult(
     val emailConfirmed: Boolean = false,
     val isNewUser: Boolean = false,
     val jwtToken: String? = null,
+    /** "Admin" for admins; the same roles are in the JWT, which is what the app reads. */
+    val roles: List<String> = emptyList(),
 )
 
 @Serializable
 data class RegisterResult(val userId: String)
 
 @Serializable
-data class ConfirmEmailResult(val jwtToken: String)
+data class ConfirmEmailResult(val jwtToken: String, val roles: List<String> = emptyList())
 
 // Request bodies
 
@@ -343,3 +345,98 @@ data class CreateCommentRequest(val content: String, val parentId: String? = nul
 
 @Serializable
 data class UpdateCommentRequest(val content: String)
+
+// Admin panel
+
+@Serializable
+data class UserListItem(
+    val id: String,
+    val email: String = "",
+    val name: String = "",
+    val imageUrl: String? = null,
+    val isBannedForever: Boolean = false,
+    /** UTC; a past date means the ban already ran out. */
+    val bannedUntilUtc: String? = null,
+)
+
+@Serializable
+data class SubscriptionOrderListItem(
+    val id: String,
+    val userId: String,
+    val userEmail: String = "",
+    /** The API's SubscriptionPlan: 1 monthly, 2 half-yearly, 3 yearly. */
+    val plan: Int = 0,
+    val amount: Double = 0.0,
+    val currency: String = "usd",
+    val createdAt: String,
+    val startsAt: String? = null,
+    val expiresAt: String? = null,
+    val isPaid: Boolean = false,
+)
+
+@Serializable
+data class AdEarningListItem(
+    val id: String,
+    val userId: String,
+    val userEmail: String = "",
+    val adViewCount: Int = 0,
+    val amount: Double = 0.0,
+    val currency: String = "usd",
+    val stripeTransferId: String = "",
+    val createdAt: String,
+)
+
+@Serializable
+data class LogEntry(
+    val timestampUtc: String,
+    /** Index into [LOG_SEVERITIES]. */
+    val severity: Int = 2,
+    val text: String = "",
+)
+
+/** The API's LogSeverity enum, in order. */
+val LOG_SEVERITIES = listOf("Verbose", "Debug", "Information", "Warning", "Error", "Fatal")
+
+/** `days` null bans forever. */
+@Serializable
+data class BanRequest(val days: Int?, val reason: String)
+
+// Support tickets
+
+@Serializable
+data class SupportTicket(
+    val id: String,
+    val userId: String,
+    val userEmail: String = "",
+    val userName: String = "",
+    val imageUrl: String? = null,
+    val subject: String = "",
+    /** The API's SupportTicketStatus: 0 open, 1 closed. */
+    val status: Int = 0,
+    val createdAt: String = "",
+    val updatedAt: String = "",
+    val lastMessageText: String = "",
+    val lastMessageAt: String? = null,
+    val lastMessageIsAdmin: Boolean = false,
+) {
+    val isClosed: Boolean get() = status == 1
+}
+
+@Serializable
+data class TicketMessage(
+    val id: String,
+    val ticketId: String,
+    val senderId: String,
+    val senderEmail: String = "",
+    val senderName: String = "",
+    val senderImageUrl: String? = null,
+    val isAdminMessage: Boolean = false,
+    val text: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+data class CreateTicketRequest(val subject: String, val text: String)
+
+@Serializable
+data class TicketMessageRequest(val text: String)

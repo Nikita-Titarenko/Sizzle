@@ -235,7 +235,8 @@ export class RecipeDetail {
       return;
     }
     this.recipesApi.delete(r.id).subscribe({
-      next: () => this.router.navigate(['/profile']),
+      // An admin deleting someone else's recipe goes back to the admin list.
+      next: () => this.router.navigate([this.isOwner() ? '/profile' : '/admin/recipes']),
       error: (err) => this.error.set(this.i18n.error(err)),
     });
   }

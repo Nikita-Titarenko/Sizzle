@@ -17,6 +17,13 @@
         {{ 'nav.premium' | t }}
       </a>
       <a routerLink="/payouts" routerLinkActive="active">{{ 'nav.payouts' | t }}</a>
+      <a routerLink="/support" routerLinkActive="active">{{ 'nav.support' | t }}</a>
+      @if (auth.isAdmin()) {
+        <a routerLink="/admin" routerLinkActive="active" class="admin-link">
+          <app-icon name="lock" />
+          {{ 'nav.admin' | t }}
+        </a>
+      }
       <button class="link" (click)="logout()">{{ 'nav.logOut' | t }}</button>
     } @else {
       <a routerLink="/login" routerLinkActive="active">{{ 'nav.logIn' | t }}</a>

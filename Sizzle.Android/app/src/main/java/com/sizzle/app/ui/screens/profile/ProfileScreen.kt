@@ -23,7 +23,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,6 +82,7 @@ import com.sizzle.app.ui.components.UserAvatar
 import com.sizzle.app.ui.components.recipeItems
 import com.sizzle.app.ui.components.sizzleFieldColors
 import com.sizzle.app.ui.navigation.Navigator
+import com.sizzle.app.ui.screens.payouts.EntryCard
 import com.sizzle.app.ui.screens.payouts.PayoutsCard
 import com.sizzle.app.ui.screens.premium.PremiumCard
 import com.sizzle.app.ui.screens.RecipeListState
@@ -87,6 +90,9 @@ import com.sizzle.app.ui.theme.Sizzle
 import kotlinx.coroutines.launch
 
 class ProfileViewModel(private val container: AppContainer) : ViewModel() {
+    /** Read from the token, which the API issues with the user's roles. */
+    val isAdmin: Boolean get() = container.session.session.value?.isAdmin == true
+
     var user by mutableStateOf<User?>(null)
         private set
     var followers by mutableStateOf<List<User>>(emptyList())
@@ -353,6 +359,20 @@ private fun SignedInProfile(vm: ProfileViewModel, navigator: Navigator) {
             }
             item(span = { GridItemSpan(maxLineSpan) }) { PremiumCard(vm.premiumDaysLeft, navigator::premium) }
             item(span = { GridItemSpan(maxLineSpan) }) { PayoutsCard(navigator::payouts) }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                EntryCard(
+                    Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.support_title),
+                    stringResource(R.string.support_card_hint), navigator::support,
+                )
+            }
+            if (vm.isAdmin) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    EntryCard(
+                        Icons.Outlined.AdminPanelSettings, stringResource(R.string.admin_title),
+                        stringResource(R.string.admin_card_hint), navigator::admin,
+                    )
+                }
+            }
             item(span = { GridItemSpan(maxLineSpan) }) { SettingsCard(showNotifications = true) }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 TabRow(

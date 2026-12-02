@@ -70,6 +70,9 @@ public static class SwaggerExtensions
                     ## Ticket chat notifications (SignalR)
 
                     Connect to `/hubs/support-tickets` using a JWT. Join a ticket room and listen for new messages.
+                    Admin connections are also added to an `admins` group: they receive every user message and new ticket
+                    without joining a room. The ticket owner receives messages and closes for their tickets on any connection.
+                    A client can receive the same message more than once (room + user/admins), so de-duplicate by `id`.
 
                     Server hub methods:
 
@@ -84,11 +87,27 @@ public static class SwaggerExtensions
                       "ticketId": "00000000-0000-0000-0000-000000000000",
                       "senderId": "00000000-0000-0000-0000-000000000000",
                       "senderEmail": "user@example.com",
+                      "senderName": "User",
+                      "senderImageUrl": null,
                       "isAdminMessage": false,
                       "text": "Message text",
                       "createdAt": "2026-10-30T12:00:00Z"
                     }
                     ```
+
+                    The server also sends:
+
+                    - `TicketUpdated` (admins only) with a `SupportTicketListItemDto` when a ticket is created.
+                    - `TicketClosed` with `{ "ticketId": "..." }` when an admin closes a ticket.
+
+                    ## Ticket push notifications (FCM)
+
+                    Data messages with `type`:
+
+                    - `ticket_created` (to admins): `ticketId`, `subject`, `senderName`, `text`
+                    - `ticket_message` (to admins for user messages, to the owner for admin replies): `ticketId`, `messageId`,
+                      `subject`, `senderName`, `isAdminMessage` (`"true"`/`"false"`), `text` (preview, up to 180 characters)
+                    - `ticket_closed` (to the owner): `ticketId`, `subject`
 
                     JavaScript client example:
 

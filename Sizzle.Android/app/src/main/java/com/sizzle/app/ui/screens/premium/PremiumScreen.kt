@@ -419,7 +419,7 @@ private fun HistoryRow(order: SubscriptionPayment) {
 }
 
 @Composable
-private fun planName(id: Int): String = stringResource(
+internal fun planName(id: Int): String = stringResource(
     when (id) {
         1 -> R.string.premium_plan_monthly
         2 -> R.string.premium_plan_half_yearly

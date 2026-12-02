@@ -11,4 +11,5 @@ export interface LoginResult {
   emailConfirmed: boolean;
   isNewUser: boolean;
   jwtToken: string | null;
+  roles?: string[];
 }

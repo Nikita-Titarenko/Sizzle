@@ -60,6 +60,10 @@
         <button class="btn small danger" (click)="remove()">
           {{ 'common.delete' | t }}
         </button>
+      } @else if (auth.isAdmin()) {
+        <button class="btn small danger" [title]="'recipe.adminDelete' | t" (click)="remove()">
+          {{ 'common.delete' | t }}
+        </button>
       }
     </div>
     <div class="row muted">

@@ -1,12 +1,15 @@
 package com.sizzle.app.data.api
 
 import com.sizzle.app.data.model.AdEarning
+import com.sizzle.app.data.model.AdEarningListItem
+import com.sizzle.app.data.model.BanRequest
 import com.sizzle.app.data.model.Category
 import com.sizzle.app.data.model.Comment
 import com.sizzle.app.data.model.ConfirmEmailRequest
 import com.sizzle.app.data.model.ConfirmEmailResult
 import com.sizzle.app.data.model.ConnectedAccountStatus
 import com.sizzle.app.data.model.CreateCommentRequest
+import com.sizzle.app.data.model.CreateTicketRequest
 import com.sizzle.app.data.model.DeviceTokenRequest
 import com.sizzle.app.data.model.FeedRecipe
 import com.sizzle.app.data.model.GeneratedRecipe
@@ -15,6 +18,7 @@ import com.sizzle.app.data.model.Ingredient
 import com.sizzle.app.data.model.IngredientProportion
 import com.sizzle.app.data.model.LoginRequest
 import com.sizzle.app.data.model.LoginResult
+import com.sizzle.app.data.model.LogEntry
 import com.sizzle.app.data.model.PageResponse
 import com.sizzle.app.data.model.ProportionsRequest
 import com.sizzle.app.data.model.Recipe
@@ -25,11 +29,16 @@ import com.sizzle.app.data.model.RecipeShare
 import com.sizzle.app.data.model.RegisterRequest
 import com.sizzle.app.data.model.RegisterResult
 import com.sizzle.app.data.model.SubscriptionCheckout
+import com.sizzle.app.data.model.SubscriptionOrderListItem
 import com.sizzle.app.data.model.SubscriptionPlan
 import com.sizzle.app.data.model.SubscriptionStatus
+import com.sizzle.app.data.model.SupportTicket
+import com.sizzle.app.data.model.TicketMessage
+import com.sizzle.app.data.model.TicketMessageRequest
 import com.sizzle.app.data.model.UpdateCommentRequest
 import com.sizzle.app.data.model.User
 import com.sizzle.app.data.model.UserIdRequest
+import com.sizzle.app.data.model.UserListItem
 import okhttp3.MultipartBody
 import okhttp3.ResponseBody
 import retrofit2.http.Body
@@ -74,6 +83,9 @@ interface SizzleApi {
         @Query("CategoryIds") categoryIds: List<String> = emptyList(),
         /** Built with [ingredientFilter]. */
         @QueryMap ingredients: Map<String, String> = emptyMap(),
+        /** RecipesSortBy: LikeCount (the default) or CreationDate. */
+        @Query("SortBy") sortBy: String? = null,
+        @Query("SortDirection") sortDirection: String? = null,
     ): PageResponse<Recipe>
 
     /** The feed: recommendations for the signed-in user, or the public list for guests. */
@@ -235,6 +247,84 @@ interface SizzleApi {
         @Query("PageIndex") pageIndex: Int,
         @Query("PageSize") pageSize: Int,
     ): PageResponse<AdEarning>
+
+    // Support tickets (banned users may use these too)
+
+    /** Users get their own tickets, admins everyone's. Statuses: "Open", "Closed". */
+    @GET("api/tickets")
+    suspend fun getTickets(
+        @Query("Statuses") statuses: List<String>,
+        @Query("PageIndex") pageIndex: Int,
+        @Query("PageSize") pageSize: Int,
+        @Query("SortBy") sortBy: String = "UpdatedAt",
+        @Query("SortDirection") sortDirection: String = "Desc",
+    ): PageResponse<SupportTicket>
+
+    @POST("api/tickets")
+    suspend fun createTicket(@Body body: CreateTicketRequest): SupportTicket
+
+    /** Newest first, so page 0 is the end of the conversation. */
+    @GET("api/tickets/{id}/messages")
+    suspend fun getTicketMessages(
+        @Path("id") id: String,
+        @Query("PageIndex") pageIndex: Int,
+        @Query("PageSize") pageSize: Int,
+        @Query("SortBy") sortBy: String = "CreatedAt",
+        @Query("SortDirection") sortDirection: String = "Desc",
+    ): PageResponse<TicketMessage>
+
+    @POST("api/tickets/{id}/messages")
+    suspend fun sendTicketMessage(@Path("id") id: String, @Body body: TicketMessageRequest): TicketMessage
+
+    /** Admins only. */
+    @POST("api/tickets/{id}/close")
+    suspend fun closeTicket(@Path("id") id: String)
+
+    // Admin panel (403 for everyone without the Admin role)
+
+    @GET("api/users")
+    suspend fun getUsers(
+        @Query("PageIndex") pageIndex: Int,
+        @Query("PageSize") pageSize: Int,
+        @Query("Search") search: String?,
+        @Query("SortBy") sortBy: String,
+        @Query("SortDirection") sortDirection: String,
+    ): PageResponse<UserListItem>
+
+    @POST("api/users/{id}/ban")
+    suspend fun banUser(@Path("id") id: String, @Body body: BanRequest)
+
+    @POST("api/users/{id}/unban")
+    suspend fun unbanUser(@Path("id") id: String)
+
+    @GET("api/subscriptions/orders")
+    suspend fun getSubscriptionOrders(
+        @Query("PageIndex") pageIndex: Int,
+        @Query("PageSize") pageSize: Int,
+        @Query("Search") search: String?,
+        @Query("SortBy") sortBy: String,
+        @Query("SortDirection") sortDirection: String,
+    ): PageResponse<SubscriptionOrderListItem>
+
+    @GET("api/monetization/ad-earnings")
+    suspend fun getAdEarnings(
+        @Query("PageIndex") pageIndex: Int,
+        @Query("PageSize") pageSize: Int,
+        @Query("Search") search: String?,
+        @Query("SortBy") sortBy: String,
+        @Query("SortDirection") sortDirection: String,
+    ): PageResponse<AdEarningListItem>
+
+    @GET("api/logs")
+    suspend fun getLogs(
+        @Query("PageIndex") pageIndex: Int,
+        @Query("PageSize") pageSize: Int,
+        @Query("Search") search: String?,
+        @Query("SortBy") sortBy: String,
+        @Query("SortDirection") sortDirection: String,
+        /** A LogSeverity name, e.g. "Error"; null for all. */
+        @Query("Severity") severity: String? = null,
+    ): PageResponse<LogEntry>
 
     // Push notifications
 
