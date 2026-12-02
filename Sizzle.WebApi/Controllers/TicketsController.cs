@@ -1,15 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.SignalR;
 using Sizzle.Application.Dtos;
 using Sizzle.Application.Dtos.Base;
 using Sizzle.Application.Dtos.Tickets;
-using Sizzle.Application.Repositories;
 using Sizzle.Application.Services.Tickets;
 using Sizzle.Domain.Common;
 using Sizzle.WebApi.ActionAttributes;
-using Sizzle.WebApi.Hubs;
 using Sizzle.WebApi.Requests.Tickets;
+using Sizzle.WebApi.Services;
 
 namespace Sizzle.WebApi.Controllers;
 
@@ -17,11 +15,10 @@ namespace Sizzle.WebApi.Controllers;
 [Authorize]
 public sealed class TicketsController(
     ITicketService ticketService,
-    ISupportTicketRepository supportTicketRepository,
-    IHubContext<SupportTicketsHub> hubContext,
+    TicketNotificationSender notifications,
     ILogger<BaseController> logger) : BaseController(logger)
 {
-    /// <summary>Create a support ticket for the current user.</summary>
+    /// <summary>Create a support ticket for the current user and tell the admins.</summary>
     /// <remarks>
     /// <para>ErrorKey.BadRequest — invalid subject or message text.</para>
     /// <para>ErrorKey.Incorrect — missing or invalid JWT (401).</para>
@@ -35,7 +32,13 @@ public sealed class TicketsController(
         CancellationToken cancellationToken)
     {
         var result = await ticketService.CreateAsync(GetUserId(), request.Subject, request.Text, cancellationToken);
-        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : HandleErrors(result);
+        if (!result.IsSuccess)
+        {
+            return HandleErrors(result);
+        }
+
+        await notifications.TicketCreatedAsync(result.Value!, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, result.Value);
     }
 
     /// <summary>Get a paged list of tickets available to the current user.</summary>
@@ -74,7 +77,7 @@ public sealed class TicketsController(
         return result.IsSuccess ? Ok(result.Value) : HandleErrors(result);
     }
 
-    /// <summary>Send a message to a support ticket and broadcast it over SignalR.</summary>
+    /// <summary>Send a message to a support ticket; it is broadcast over SignalR and pushed to the other side.</summary>
     /// <remarks>
     /// <para>ErrorKey.BadRequest — empty message or invalid request data.</para>
     /// <para>ErrorKey.Incorrect — missing or invalid JWT (401).</para>
@@ -89,29 +92,17 @@ public sealed class TicketsController(
     public async Task<ActionResult<SupportTicketMessageDto>> SendMessage(Guid ticketId,
         [FromBody] SupportTicketMessageRequestModel request, CancellationToken cancellationToken)
     {
-        var roles = GetUserRoles();
-        var result = await ticketService.SendMessageAsync(GetUserId(), roles, ticketId, request.Text, cancellationToken);
+        var result = await ticketService.SendMessageAsync(GetUserId(), GetUserRoles(), ticketId, request.Text, cancellationToken);
         if (!result.IsSuccess)
         {
             return HandleErrors(result);
         }
 
-        var groupName = SupportTicketsHub.GetTicketGroupName(ticketId);
-        await hubContext.Clients.Group(groupName).SendAsync(SupportTicketsHub.TicketMessageMethodName, result.Value, cancellationToken);
-        if (roles.Any(role => string.Equals(role, RoleNames.Admin, StringComparison.OrdinalIgnoreCase)))
-        {
-            var ticket = await supportTicketRepository.GetTicketAsync(ticketId, cancellationToken);
-            if (ticket != null)
-            {
-                await hubContext.Clients.User(ticket.UserId.ToString())
-                    .SendAsync(SupportTicketsHub.TicketMessageMethodName, result.Value, cancellationToken);
-            }
-        }
-
+        await notifications.MessageSentAsync(result.Value!, cancellationToken);
         return Ok(result.Value);
     }
 
-    /// <summary>Close a support ticket.</summary>
+    /// <summary>Close a support ticket and tell its owner.</summary>
     /// <remarks>
     /// <para>ErrorKey.Incorrect — missing or invalid JWT (401).</para>
     /// <para>ErrorKey.Forbidden — the current user cannot close this ticket (403).</para>
@@ -125,6 +116,12 @@ public sealed class TicketsController(
     public async Task<ActionResult> Close(Guid ticketId, CancellationToken cancellationToken)
     {
         var result = await ticketService.CloseAsync(GetUserId(), GetUserRoles(), ticketId, cancellationToken);
-        return result.IsSuccess ? NoContent() : HandleErrors(result);
+        if (!result.IsSuccess)
+        {
+            return HandleErrors(result);
+        }
+
+        await notifications.TicketClosedAsync(ticketId, GetUserId(), cancellationToken);
+        return NoContent();
     }
 }

@@ -75,6 +75,7 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 builder.Services.AddSwaggerDocumentation();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<IRecipeNotificationSender, RecipeNotificationSender>();
+builder.Services.AddScoped<TicketNotificationSender>();
 builder.Services.AddScoped<IGoogleAuthFlowService, GoogleAuthFlowService>();
 
 builder.Services
