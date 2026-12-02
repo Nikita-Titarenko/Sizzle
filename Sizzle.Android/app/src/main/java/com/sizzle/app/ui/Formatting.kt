@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.sizzle.app.R
 import com.sizzle.app.data.model.IngredientUnit
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -13,11 +14,13 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** The API sends UTC timestamps, sometimes without an offset. */
-private fun parseInstant(value: String) = runCatching { OffsetDateTime.parse(value) }
+/** The API sends UTC timestamps, sometimes without an offset (read back from MySQL). */
+fun parseApiInstant(value: String): Instant? = runCatching { OffsetDateTime.parse(value) }
     .recoverCatching { LocalDateTime.parse(value).atOffset(ZoneOffset.UTC) }
     .getOrNull()
-    ?.atZoneSameInstant(ZoneId.systemDefault())
+    ?.toInstant()
+
+private fun parseInstant(value: String) = parseApiInstant(value)?.atZone(ZoneId.systemDefault())
 
 /** The local calendar day of an API timestamp. */
 fun localDate(value: String): LocalDate? = parseInstant(value)?.toLocalDate()

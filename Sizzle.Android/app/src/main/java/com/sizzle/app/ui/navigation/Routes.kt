@@ -15,14 +15,18 @@ import kotlinx.serialization.Serializable
 @Serializable data object LoginRoute
 @Serializable data object RegisterRoute
 @Serializable data class ConfirmEmailRoute(val userId: String)
+@Serializable data object SupportRoute
+@Serializable data class TicketRoute(val id: String)
+@Serializable data object AdminRoute
 
-/** Maps sizzle://recipes/{id} and sizzle://users/{id} (notifications, shared links) to a screen. */
+/** Maps sizzle://recipes/{id}, sizzle://users/{id} and sizzle://tickets/{id} (notifications, shared links) to a screen. */
 fun routeForLink(uri: Uri?): Any? {
     if (uri?.scheme != "sizzle") return null
     val id = uri.pathSegments.firstOrNull() ?: return null
     return when (uri.host) {
         "recipes" -> RecipeRoute(id)
         "users" -> UserRoute(id)
+        "tickets" -> TicketRoute(id)
         else -> null
     }
 }

@@ -345,7 +345,12 @@ private fun EarningRow(earning: AdEarning) {
 
 /** Profile entry point, next to the Premium card. */
 @Composable
-fun PayoutsCard(onOpen: () -> Unit) {
+fun PayoutsCard(onOpen: () -> Unit) =
+    EntryCard(Icons.Outlined.AccountBalanceWallet, stringResource(R.string.payouts_title), stringResource(R.string.payouts_card_hint), onOpen)
+
+/** A profile row that opens another screen: icon, title, hint and a chevron. */
+@Composable
+fun EntryCard(icon: ImageVector, title: String, hint: String, onOpen: () -> Unit) {
     val c = Sizzle.colors
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface)
@@ -353,10 +358,10 @@ fun PayoutsCard(onOpen: () -> Unit) {
             .clickable(onClick = onOpen).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.AccountBalanceWallet, null, tint = c.accentText, modifier = Modifier.size(24.dp))
+        Icon(icon, null, tint = c.accentText, modifier = Modifier.size(24.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(stringResource(R.string.payouts_title), fontWeight = FontWeight.SemiBold)
-            Text(stringResource(R.string.payouts_card_hint), color = c.muted, style = MaterialTheme.typography.bodySmall)
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(hint, color = c.muted, style = MaterialTheme.typography.bodySmall)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.muted)
     }

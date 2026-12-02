@@ -22,8 +22,10 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +47,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.sizzle.app.R
 import com.sizzle.app.ui.LocalAppContainer
+import com.sizzle.app.ui.screens.admin.AdminScreen
 import com.sizzle.app.ui.screens.auth.ConfirmEmailScreen
 import com.sizzle.app.ui.screens.auth.LoginScreen
 import com.sizzle.app.ui.screens.auth.RegisterScreen
@@ -56,6 +59,8 @@ import com.sizzle.app.ui.screens.payouts.PayoutsScreen
 import com.sizzle.app.ui.screens.premium.PremiumScreen
 import com.sizzle.app.ui.screens.profile.ProfileScreen
 import com.sizzle.app.ui.screens.recipe.RecipeScreen
+import com.sizzle.app.ui.screens.support.SupportScreen
+import com.sizzle.app.ui.screens.support.TicketScreen
 import com.sizzle.app.ui.screens.user.UserScreen
 import com.sizzle.app.ui.theme.Sizzle
 import kotlin.reflect.KClass
@@ -82,6 +87,12 @@ class Navigator(private val nav: NavHostController, private val currentUserId: (
     fun payouts() = if (currentUserId() == null) login() else nav.navigate(PayoutsRoute) { launchSingleTop = true }
 
     fun newRecipe() = if (currentUserId() == null) login() else nav.navigate(RecipeEditorRoute())
+
+    fun support() = if (currentUserId() == null) login() else nav.navigate(SupportRoute) { launchSingleTop = true }
+
+    fun ticket(id: String) = nav.navigate(TicketRoute(id)) { launchSingleTop = true }
+
+    fun admin() = nav.navigate(AdminRoute) { launchSingleTop = true }
 
     /** Leaves the login/register/confirm screens and returns to where the user started. */
     fun finishAuth() {
@@ -137,6 +148,18 @@ fun SizzleNavHost(pendingLink: Any?, onLinkHandled: () -> Unit) {
     LaunchedEffect(Unit) {
         container.session.expired.collect {
             snackbar.showSnackbar(context.getString(R.string.errors_session_expired))
+        }
+    }
+    // A banned account can only use support; say so once, with a way there.
+    val banned by container.session.banned.collectAsStateWithLifecycle()
+    LaunchedEffect(banned) {
+        if (banned) {
+            val result = snackbar.showSnackbar(
+                message = context.getString(R.string.banned_message),
+                actionLabel = context.getString(R.string.banned_contact),
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) navigator.support()
         }
     }
 
@@ -215,6 +238,27 @@ fun SizzleNavHost(pendingLink: Any?, onLinkHandled: () -> Unit) {
                         LaunchedEffect(Unit) { navigator.back(); navigator.login() }
                     } else {
                         PayoutsScreen(navigator)
+                    }
+                }
+                composable<SupportRoute> {
+                    if (session == null) {
+                        LaunchedEffect(Unit) { navigator.back(); navigator.login() }
+                    } else {
+                        SupportScreen(navigator)
+                    }
+                }
+                composable<TicketRoute> { entry ->
+                    if (session == null) {
+                        LaunchedEffect(Unit) { navigator.back(); navigator.login() }
+                    } else {
+                        TicketScreen(entry.toRoute<TicketRoute>().id, navigator)
+                    }
+                }
+                composable<AdminRoute> {
+                    if (session?.isAdmin != true) {
+                        LaunchedEffect(Unit) { navigator.back() }
+                    } else {
+                        AdminScreen(navigator)
                     }
                 }
                 composable<UserRoute> { UserScreen(it.toRoute<UserRoute>().id, navigator) }
