@@ -26,6 +26,29 @@ describe('AuthService', () => {
     expect(localStorage.getItem('sizzle.token')).toBeNull();
   });
 
+  it('reads roles from the token, as one value or a list', () => {
+    const auth = TestBed.inject(AuthService);
+    auth.setToken(jwt({ nameid: 'user-1', role: 'Admin' }));
+    expect(auth.roles()).toEqual(['Admin']);
+    expect(auth.isAdmin()).toBe(true);
+
+    auth.setToken(jwt({ nameid: 'user-1', role: ['Editor', 'admin'] }));
+    expect(auth.isAdmin()).toBe(true);
+
+    auth.setToken(jwt({ nameid: 'user-2' }));
+    expect(auth.roles()).toEqual([]);
+    expect(auth.isAdmin()).toBe(false);
+  });
+
+  it('forgets the banned state when the token changes', () => {
+    const auth = TestBed.inject(AuthService);
+    auth.setToken(jwt({ nameid: 'user-1' }));
+    auth.banned.set(true);
+    auth.logout();
+
+    expect(auth.banned()).toBe(false);
+  });
+
   it('logs out', () => {
     const auth = TestBed.inject(AuthService);
     auth.setToken(jwt({ nameid: 'user-1' }));

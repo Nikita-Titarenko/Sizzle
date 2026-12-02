@@ -1,4 +1,10 @@
 <app-header />
+@if (auth.banned()) {
+  <div class="ban-banner" role="alert">
+    <span>{{ 'banned.message' | t }}</span>
+    <a routerLink="/support" class="btn small">{{ 'banned.contact' | t }}</a>
+  </div>
+}
 <app-notification-toasts />
 
 <main [class.container]="!fullBleed()">

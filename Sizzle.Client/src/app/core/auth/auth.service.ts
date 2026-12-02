@@ -6,6 +6,8 @@ const NAME_ID_CLAIMS = [
   'sub',
   'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier',
 ];
+const ROLE_CLAIMS = ['role', 'http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
+export const ADMIN_ROLE = 'Admin';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -16,15 +18,33 @@ export class AuthService {
     const claim = NAME_ID_CLAIMS.find((name) => payload?.[name]);
     return claim ? String(payload![claim]) : null;
   });
+  /** Roles from the token (the API puts them there as well as in the login response). */
+  readonly roles = computed(() => {
+    const payload = decode(this.token());
+    return ROLE_CLAIMS.flatMap((name) => {
+      const value = payload?.[name];
+      return Array.isArray(value) ? value.map(String) : value ? [String(value)] : [];
+    });
+  });
+  readonly isAdmin = computed(() =>
+    this.roles().some((role) => role.toLowerCase() === ADMIN_ROLE.toLowerCase()),
+  );
+  /**
+   * The API refused a request because this account is banned. Only support tickets keep
+   * working then, so the app points the user there. Cleared when the token changes.
+   */
+  readonly banned = signal(false);
 
   setToken(token: string): void {
     localStorage.setItem(TOKEN_KEY, token);
     this.token.set(token);
+    this.banned.set(false);
   }
 
   logout(): void {
     localStorage.removeItem(TOKEN_KEY);
     this.token.set(null);
+    this.banned.set(false);
   }
 
   private readValidToken(): string | null {
