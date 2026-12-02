@@ -1,0 +1,31 @@
+2026-11-29 21:06:54.587 +02:00 [INF] [ThreadId:7] NBomber 5.8.0 started a new session: 2026-11-29_19.06.53_session_392e993c
+2026-11-29 21:06:54.628 +02:00 [INF] [ThreadId:7] NBomber started as single node
+2026-11-29 21:06:54.629 +02:00 [INF] [ThreadId:7] License validation....
+2026-11-29 21:06:54.630 +02:00 [WRN] [ThreadId:7] THIS VERSION IS FREE ONLY FOR PERSONAL USE. You can't use it for an organization.
+2026-11-29 21:06:54.651 +02:00 [INF] [ThreadId:7] Reports folder: C:\Users\MykytaTitarenko\source\repos\Sizzle\Sizzle.LoadTests\bin\Debug\net10.0\reports\2026-11-29_19.06.53_session_392e993c
+2026-11-29 21:06:54.651 +02:00 [INF] [ThreadId:7] Plugins: no plugins were loaded
+2026-11-29 21:06:54.652 +02:00 [INF] [ThreadId:7] Reporting sinks: no reporting sinks were loaded
+2026-11-29 21:06:54.652 +02:00 [INF] [ThreadId:7] Starting init...
+2026-11-29 21:06:54.660 +02:00 [INF] [ThreadId:7] Target scenarios: login_create_view
+2026-11-29 21:06:54.662 +02:00 [INF] [ThreadId:7] Init finished
+2026-11-29 21:06:54.675 +02:00 [INF] [ThreadId:7] Starting warm up...
+2026-11-29 21:06:54.676 +02:00 [INF] [ThreadId:7] Warm up for scenarios: login_create_view
+2026-11-29 21:06:54.678 +02:00 [INF] [ThreadId:7] Warm up duration: 00:00:05
+2026-11-29 21:07:00.715 +02:00 [INF] [ThreadId:5] Starting bombing...
+2026-11-29 21:08:32.508 +02:00 [INF] [ThreadId:19] Waiting on scenarios completion...
+2026-11-29 21:08:36.944 +02:00 [INF] [ThreadId:9] Stopping scenarios...
+2026-11-29 21:08:36.950 +02:00 [INF] [ThreadId:9] Calculating final statistics...
+2026-11-29 21:08:37.160 +02:00 [ERR] [ThreadId:9] TxtReport.print failed
+System.NullReferenceException: Object reference not set to an instance of an object.
+   at ConsoleTables.ConsoleTable.ToStringAlternative()
+   at NBomber.DomainServices.Reports.TxtReport.TxtNodeStats.printStepStatsTable(Boolean isOkStats, ScenarioStats scnStats)
+   at NBomber.DomainServices.Reports.TxtReport.TxtNodeStats.printScenarioStats(ScenarioStats scnStats, FSharpList`1 simulations)
+   at NBomber.DomainServices.Reports.TxtReport.TxtNodeStats.printNodeStats@89.Invoke(ScenarioStats scnStats)
+   at Microsoft.FSharp.Collections.Internal.IEnumerator.map@128.DoMoveNext(b& curr) in D:\a\_work\1\s\src\FSharp.Core\seq.fs:line 130
+   at Microsoft.FSharp.Collections.Internal.IEnumerator.MapEnumerator`1.System.Collections.IEnumerator.MoveNext() in D:\a\_work\1\s\src\FSharp.Core\seq.fs:line 113
+   at Microsoft.FSharp.Core.CompilerServices.RuntimeHelpers.takeOuter@319[T,TResult](ConcatEnumerator`2 x, Unit unitVar0) in D:\a\_work\1\s\src\FSharp.Core\seqcore.fs:line 320
+   at System.String.Join(String separator, IEnumerable`1 values)
+   at NBomber.DomainServices.Reports.TxtReport.TxtNodeStats.printNodeStats(NodeStats stats, IDictionary`2 loadSimulations)
+   at NBomber.DomainServices.Reports.TxtReport.print(ILogger logger, NodeSessionResult sessionResult, IDictionary`2 simulations)
+2026-11-29 21:08:37.346 +02:00 [INF] [ThreadId:9] Reports saved in folder: C:\Users\MykytaTitarenko\source\repos\Sizzle\reports\2026-11-29_19.06.53_session_392e993c
+2026-11-29 21:08:37.346 +02:00 [WRN] [ThreadId:9] THIS VERSION IS FREE ONLY FOR PERSONAL USE. You can't use it for an organization.
