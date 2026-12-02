@@ -311,8 +311,6 @@
     <string name="following_quiet_title">Поки нічого нового</string>
     <string name="following_quiet_message">Кулінари, за якими ви стежите, ще не публікували рецептів.</string>
     <string name="following_find_cooks">Знайти кулінарів</string>
-
-    <!-- Support tickets -->
     <string name="notification_channel_support">Підтримка</string>
     <string name="notification_channel_support_description">Відповіді команди Sizzle на ваші звернення</string>
     <string name="notification_ticket_created">Нове звернення від %1$s</string>
@@ -349,8 +347,6 @@
     <string name="support_not_found">Звернення не знайдено</string>
     <string name="banned_message">Ваш акаунт заблоковано. Ви все ще можете написати в підтримку.</string>
     <string name="banned_contact">Підтримка</string>
-
-    <!-- Admin panel -->
     <string name="admin_title">Адмін-панель</string>
     <string name="admin_card_hint">Користувачі, звернення, рецепти, оплати й логи</string>
     <string name="admin_tab_users">Користувачі</string>

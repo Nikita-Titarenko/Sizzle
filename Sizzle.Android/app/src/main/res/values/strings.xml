@@ -313,8 +313,6 @@
     <string name="following_quiet_title">Nothing new yet</string>
     <string name="following_quiet_message">The cooks you follow haven\'t posted any recipes yet.</string>
     <string name="following_find_cooks">Find cooks</string>
-
-    <!-- Support tickets -->
     <string name="notification_channel_support_id" translatable="false">support</string>
     <string name="notification_channel_support">Support</string>
     <string name="notification_channel_support_description">Replies from the Sizzle team to your support tickets</string>
@@ -352,8 +350,6 @@
     <string name="support_not_found">Ticket not found</string>
     <string name="banned_message">Your account is banned. You can still contact support.</string>
     <string name="banned_contact">Support</string>
-
-    <!-- Admin panel -->
     <string name="admin_title">Admin panel</string>
     <string name="admin_card_hint">Users, tickets, recipes, payments and logs</string>
     <string name="admin_tab_users">Users</string>

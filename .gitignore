@@ -39,6 +39,7 @@ bld/
 !**/[Ll]og/**/*.cs
 !**/[Ll]ogs/**/*.cs
 !**/*[Ll]og*.cs
+!Sizzle.Client/src/**/[Ll]ogs/**
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/
